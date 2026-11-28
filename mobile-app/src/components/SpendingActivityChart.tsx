@@ -5,31 +5,42 @@ import { Language } from '../constants/translations';
 
 interface SpendingActivityChartProps {
   dailyTrend: Array<{ date: string; amount: number }>;
+  dailySafeLimit?: number;
   language: Language;
 }
 
 export const SpendingActivityChart: React.FC<SpendingActivityChartProps> = ({
   dailyTrend,
+  dailySafeLimit,
   language,
 }) => {
   const { isDark, theme } = useTheme();
 
-  // Generate 7-day data (or use trend from props)
-  const daysOfWeekEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const daysOfWeekBn = ['সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি', 'রবি'];
+  // Build real 7-day trend from backend (or zero-padded last 7 days)
+  const daysOfWeekEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const daysOfWeekBn = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
 
-  // Pad or slice to 7 days
-  const recent7 = Array.from({ length: 7 }).map((_, idx) => {
-    const item = dailyTrend && dailyTrend[idx];
-    const dayLabel = language === 'bn' ? daysOfWeekBn[idx] : daysOfWeekEn[idx];
-    const amount = item ? item.amount : idx === 3 ? 1200 : idx === 5 ? 2450 : idx === 1 ? 850 : idx === 6 ? 600 : 350;
-    return {
-      day: dayLabel,
-      amount,
-    };
-  });
+  const recent7 = React.useMemo(() => {
+    const byDate = new Map<string, number>();
+    (dailyTrend || []).forEach((d) => {
+      if (d?.date) byDate.set(d.date.slice(0, 10), Number(d.amount || 0));
+    });
+    const out: Array<{ day: string; amount: number }> = [];
+    const today = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date(today);
+      dt.setDate(today.getDate() - i);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      const dow = dt.getDay();
+      out.push({
+        day: language === 'bn' ? daysOfWeekBn[dow] : daysOfWeekEn[dow],
+        amount: Math.round(byDate.get(iso) || 0),
+      });
+    }
+    return out;
+  }, [dailyTrend, language]);
 
-  const maxAmount = Math.max(...recent7.map((d) => d.amount), 100);
+  const maxAmount = Math.max(...recent7.map((d) => d.amount), dailySafeLimit || 0, 100);
 
   return (
     <View style={styles.container}>
@@ -79,11 +90,20 @@ export const SpendingActivityChart: React.FC<SpendingActivityChartProps> = ({
                     styles.barFill,
                     {
                       height: barHeight,
-                      backgroundColor: isHighest
-                        ? theme.primary
-                        : isDark
-                        ? '#324B60'
-                        : '#C9DCE9',
+                      backgroundColor:
+                        item.amount <= 0
+                          ? isDark
+                            ? '#242930'
+                            : '#D5E4EF'
+                          : dailySafeLimit && item.amount > dailySafeLimit
+                          ? theme.primary
+                          : dailySafeLimit && item.amount <= dailySafeLimit
+                          ? theme.riskLow
+                          : isHighest
+                          ? theme.primary
+                          : isDark
+                          ? '#324B60'
+                          : '#C9DCE9',
                     },
                   ]}
                 />

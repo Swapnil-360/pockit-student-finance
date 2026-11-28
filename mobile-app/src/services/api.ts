@@ -2403,3 +2403,51 @@ export async function submitAppFeedback(payload: {
   }
   return await res.json();
 }
+
+export interface MonthRolloverStatus {
+  needs_rollover: boolean;
+  current_month: string;
+  prev_month: string;
+  prev_total_funds: number;
+  prev_total_spent: number;
+  unspent_carryover: number;
+  open_debts_count: number;
+  open_debts_total: number;
+  baseline_allowance: number;
+  baseline_rent: number;
+  baseline_mess: number;
+}
+
+export async function fetchRolloverStatus(userId: string): Promise<MonthRolloverStatus | null> {
+  try {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/month/rollover-status/${userId}`, {}, 10000);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function applyMonthRollover(payload: {
+  user_id: string;
+  action: 'carry_over' | 'start_fresh';
+  carry_over_amount: number;
+  monthly_allowance_fixed?: number;
+  monthly_rent_fixed?: number;
+  mess_meal_fixed?: number;
+}): Promise<any> {
+  const res = await fetchWithTimeout(`${API_BASE_URL}/api/month/apply-rollover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }, 20000);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Failed to apply month rollover: ${res.status}`);
+  }
+  const data = await res.json();
+  if (data?.dashboard) {
+    writeCache(STORAGE_KEYS.DASHBOARD_CACHE, data.dashboard);
+  }
+  return data;
+}

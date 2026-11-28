@@ -731,3 +731,27 @@ class MessSummaryResponse(BaseModel):
     daily_meal_count: float = 1.0
 
 
+# --- 10. NEW MONTH ROLLOVER & CARRYOVER ---
+class MonthRolloverStatusResponse(BaseModel):
+    needs_rollover: bool = False
+    current_month: str
+    prev_month: str
+    prev_total_funds: float = 0.0
+    prev_total_spent: float = 0.0
+    unspent_carryover: float = 0.0
+    open_debts_count: int = 0
+    open_debts_total: float = 0.0
+    baseline_allowance: float = 0.0
+    baseline_rent: float = 0.0
+    baseline_mess: float = 0.0
+
+
+class MonthRolloverApplyRequest(BaseModel):
+    user_id: str
+    action: Literal['carry_over', 'start_fresh'] = 'carry_over'
+    carry_over_amount: float = Field(0.0, ge=0)
+    monthly_allowance_fixed: Optional[float] = Field(None, ge=0)
+    monthly_rent_fixed: Optional[float] = Field(None, ge=0)
+    mess_meal_fixed: Optional[float] = Field(None, ge=0)
+
+

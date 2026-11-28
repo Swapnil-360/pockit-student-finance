@@ -19,7 +19,7 @@ import { TRANSLATIONS, Language } from '../constants/translations';
 import { BRANDING } from '../constants/branding';
 import { BrandLogo } from '../components/BrandLogo';
 import { GlassCard } from '../components/GlassCard';
-import { DashboardData, UserData, SavingsGoal, StreakSummary, AppAnnouncement, fetchAnnouncements, toggleGoalPause } from '../services/api';
+import { DashboardData, UserData, SavingsGoal, StreakSummary, AppAnnouncement, MonthRolloverStatus, fetchAnnouncements, fetchRolloverStatus, toggleGoalPause } from '../services/api';
 import { RiskDetailsModal } from '../components/RiskDetailsModal';
 import { FeatureWalkthroughModal } from '../components/FeatureWalkthroughModal';
 import { NotificationsModal } from '../components/NotificationsModal';
@@ -33,6 +33,8 @@ import { UserAvatar } from '../components/UserAvatar';
 import { DisciplineTracker } from '../components/DisciplineTracker';
 import { CompactRiskGauge } from '../components/CompactRiskGauge';
 import { MessMealTrackerModal } from '../components/MessMealTrackerModal';
+import { NewMonthRolloverModal } from '../components/NewMonthRolloverModal';
+import { SpendingActivityChart } from '../components/SpendingActivityChart';
 import { sendHighRiskAlertNotification, sendAnnouncementLocalNotification } from '../services/notifications';
 import { AppUpdateInfo, checkForGitHubUpdate, shouldNotifyForVersion } from '../services/appUpdater';
 import { getRandomQuote, getNextQuote, MotivationalQuote } from '../constants/quotes';
@@ -92,6 +94,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [appUpdateInfo, setAppUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [loadingAnnouncements, setLoadingAnnouncements] = useState(false);
   const [streakModalVisible, setStreakModalVisible] = useState(false);
+  const [rolloverStatus, setRolloverStatus] = useState<MonthRolloverStatus | null>(null);
+  const [rolloverVisible, setRolloverVisible] = useState(false);
 
   const resolvedStreakSummary: StreakSummary = React.useMemo(() => {
     if (dashboard.streak_summary) {
@@ -213,6 +217,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       }
     };
     loadNotices();
+    fetchRolloverStatus(user.id).then((res) => {
+      if (active && res?.needs_rollover) {
+        setRolloverStatus(res);
+        setRolloverVisible(true);
+      }
+    }).catch(() => {});
     return () => {
       active = false;
     };
@@ -817,6 +827,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
         </TouchableOpacity>
 
+        {/* 6.5. 7-Day Spending Activity vs Safe Limit */}
+        <GlassCard style={{ marginBottom: 14, padding: 14 }}>
+          <SpendingActivityChart
+            dailyTrend={dashboard.daily_trend || []}
+            dailySafeLimit={dashboard.daily_safe_to_spend}
+            language={language}
+          />
+        </GlassCard>
+
         {/* 7. Smart Tip Banner Card (Image 1 Style) */}
         <View
           style={[
@@ -920,6 +939,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         userId={user.id}
         language={language}
         onSuccess={onRefresh}
+      />
+
+      {/* Smart New-Month Rollover & Carryover Modal */}
+      <NewMonthRolloverModal
+        visible={rolloverVisible}
+        status={rolloverStatus}
+        userId={user.id}
+        language={language}
+        onClose={() => setRolloverVisible(false)}
+        onCompleted={() => onRefresh()}
       />
 
       {/* Continuous Streak, 80% Monthly & First-100 Challenge Modal */}

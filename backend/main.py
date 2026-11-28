@@ -80,6 +80,8 @@ from models import (
     MessAdvanceUpdateRequest,
     MessToggleRequest,
     MessSummaryResponse,
+    MonthRolloverStatusResponse,
+    MonthRolloverApplyRequest,
     # Legacy / Compatibility schemas
     StudentInput,
     RiskPredictionResponse,
@@ -1354,6 +1356,64 @@ def run_month_end_archive(user_id: str, month: str = Query(..., description="YYY
         "archive_id": archive_id,
         "message": f"Month {month} archived successfully."
     }
+
+
+@app.get("/api/month/rollover-status/{user_id}", response_model=MonthRolloverStatusResponse)
+def get_month_rollover_status_endpoint(user_id: str):
+    """Checks if the user has entered a new calendar month with prior-month activity."""
+    try:
+        data = db.get_month_rollover_status(user_id)
+        return MonthRolloverStatusResponse(**data)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to check month rollover status: {str(e)}")
+
+
+@app.post("/api/month/apply-rollover")
+def apply_month_rollover_endpoint(req: MonthRolloverApplyRequest):
+    """Applies or dismisses new-month carryover and optionally updates baseline obligations."""
+    try:
+        now = db._dhaka_now()
+        current_month = now.strftime("%Y-%m")
+        today_str = now.strftime("%Y-%m-%d")
+
+        if (
+            req.monthly_allowance_fixed is not None
+            or req.monthly_rent_fixed is not None
+            or req.mess_meal_fixed is not None
+        ):
+            db.update_budget_baseline(
+                user_id=req.user_id,
+                monthly_allowance_fixed=req.monthly_allowance_fixed,
+                monthly_rent_fixed=req.monthly_rent_fixed,
+                mess_meal_fixed=req.mess_meal_fixed,
+            )
+
+        if req.action == "carry_over" and req.carry_over_amount > 0:
+            db.add_income(
+                user_id=req.user_id,
+                amount=req.carry_over_amount,
+                source="Other",
+                note="Previous month unspent carryover",
+                date=today_str,
+            )
+
+        db.mark_month_rollover_done(
+            user_id=req.user_id,
+            month=current_month,
+            action=req.action,
+            carry_over_amount=req.carry_over_amount if req.action == "carry_over" else 0.0,
+        )
+
+        summary, metrics = pipeline_service.evaluate_live_student_risk(
+            req.user_id, trigger_event="month_rollover"
+        )
+        return {
+            "status": "success",
+            "current_risk": summary.model_dump() if hasattr(summary, "model_dump") else summary,
+            "dashboard": metrics,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to apply month rollover: {str(e)}")
 
 
 # --- 10. RETRAINING CHECK-IN & EXPORT ---

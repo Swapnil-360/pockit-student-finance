@@ -374,6 +374,18 @@ class Database:
                 )
             """)
 
+            # 11. New Month Rollover Tracking Table
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS month_rollovers (
+                    user_id TEXT NOT NULL,
+                    month TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    carry_over_amount REAL DEFAULT 0,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (user_id, month)
+                )
+            """)
+
             try:
                 cursor.execute("ALTER TABLE profiles ADD COLUMN estimated_meal_rate REAL DEFAULT 50.0")
             except Exception:
@@ -2001,6 +2013,113 @@ class Database:
                 item['summary'] = json.loads(item['summary_json']) if item.get('summary_json') else {}
                 archives.append(item)
             return archives
+
+    def get_month_rollover_status(self, user_id: str) -> Dict[str, Any]:
+        from datetime import timedelta
+        now = self._dhaka_now()
+        current_month = now.strftime("%Y-%m")
+        prev_dt = now.replace(day=1) - timedelta(days=1)
+        prev_month = prev_dt.strftime("%Y-%m")
+
+        profile = self.get_profile(user_id) or {}
+        baseline_allowance = float(profile.get("monthly_allowance_fixed", 0.0) or 0.0)
+        baseline_rent = float(profile.get("monthly_rent_fixed", 0.0) or 0.0)
+        baseline_mess = float(profile.get("mess_meal_fixed", 0.0) or 0.0)
+
+        already_done = False
+        open_debts_count = 0
+        open_debts_total = 0.0
+        already_archived = False
+
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT 1 FROM month_rollovers WHERE user_id = ? AND month = ?",
+                (user_id, current_month),
+            )
+            already_done = cursor.fetchone() is not None
+
+            cursor.execute(
+                "SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM peer_debts WHERE user_id = ? AND is_settled = 0",
+                (user_id,),
+            )
+            debt_row = cursor.fetchone()
+            if debt_row:
+                open_debts_count = int(debt_row[0] or 0)
+                open_debts_total = round(float(debt_row[1] or 0.0), 1)
+
+            cursor.execute(
+                "SELECT 1 FROM monthly_archives WHERE user_id = ? AND month = ?",
+                (user_id, prev_month),
+            )
+            already_archived = cursor.fetchone() is not None
+
+        prev_agg = self.get_monthly_aggregates(user_id, prev_month)
+        prev_incomes = self.get_incomes(user_id, prev_month)
+        prev_spent = float(prev_agg.get("total_spent", 0.0) or 0.0)
+
+        if prev_spent == 0.0 and len(prev_incomes) == 0:
+            return {
+                "needs_rollover": False,
+                "current_month": current_month,
+                "prev_month": prev_month,
+                "prev_total_funds": 0.0,
+                "prev_total_spent": 0.0,
+                "unspent_carryover": 0.0,
+                "open_debts_count": open_debts_count,
+                "open_debts_total": open_debts_total,
+                "baseline_allowance": baseline_allowance,
+                "baseline_rent": baseline_rent,
+                "baseline_mess": baseline_mess,
+            }
+
+        family_inc = sum(float(i.get("amount", 0.0)) for i in prev_incomes if i.get("source") == "Family")
+        extra_inc = sum(float(i.get("amount", 0.0)) for i in prev_incomes if i.get("source") != "Family")
+        prev_total_funds = round(max(baseline_allowance, family_inc) + extra_inc, 1)
+        unspent_carryover = max(0.0, round(prev_total_funds - prev_spent, 1))
+
+        if not already_archived:
+            try:
+                self.archive_month(
+                    user_id=user_id,
+                    month=prev_month,
+                    total_income=prev_total_funds,
+                    total_spent=prev_spent,
+                    ending_balance=unspent_carryover,
+                    final_risk_score=0.0,
+                    summary_data={"auto_archived": True, "prev_month": prev_month},
+                )
+            except Exception:
+                pass
+
+        return {
+            "needs_rollover": not already_done,
+            "current_month": current_month,
+            "prev_month": prev_month,
+            "prev_total_funds": prev_total_funds,
+            "prev_total_spent": round(prev_spent, 1),
+            "unspent_carryover": unspent_carryover,
+            "open_debts_count": open_debts_count,
+            "open_debts_total": open_debts_total,
+            "baseline_allowance": baseline_allowance,
+            "baseline_rent": baseline_rent,
+            "baseline_mess": baseline_mess,
+        }
+
+    def mark_month_rollover_done(
+        self,
+        user_id: str,
+        month: str,
+        action: str,
+        carry_over_amount: float = 0.0,
+    ) -> None:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT OR REPLACE INTO month_rollovers (user_id, month, action, carry_over_amount)
+                VALUES (?, ?, ?, ?)
+            """, (user_id, month, action, float(carry_over_amount)))
+            conn.commit()
 
     # --- GOAL-BASED SAVINGS VAULT & TIMELINE ENGINE ---
     def _format_goal_data(self, row: sqlite3.Row) -> Dict[str, Any]:

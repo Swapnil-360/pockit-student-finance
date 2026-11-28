@@ -40,6 +40,13 @@ const CATEGORIES = [
   { key: 'Other', en: 'Personal / Other', bn: 'অন্যান্য খরচ' },
 ];
 
+const QUICK_PRESETS = [
+  { amount: '80', category: 'Food', noteEn: 'Lunch', noteBn: 'দুপুরের খাবার' },
+  { amount: '30', category: 'Transport', noteEn: 'Rickshaw', noteBn: 'রিকশা ভাড়া' },
+  { amount: '25', category: 'Food', noteEn: 'Tea & Snacks', noteBn: 'চা ও নাস্তা' },
+  { amount: '150', category: 'Other', noteEn: 'Groceries', noteBn: 'বাজার খরচ' },
+];
+
 const PAYMENT_METHODS = [
   { key: 'Cash', label: 'Cash' },
   { key: 'bKash', label: 'bKash' },
@@ -177,6 +184,45 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+            {/* 1-Tap Quick Expense Presets */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
+            >
+              {QUICK_PRESETS.map((preset) => (
+                <TouchableOpacity
+                  key={preset.noteEn}
+                  onPress={() => {
+                    try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
+                    setAmount(preset.amount);
+                    setCategory(preset.category);
+                    setNote(language === 'bn' ? preset.noteBn : preset.noteEn);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    backgroundColor: theme.surfaceSubtle,
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="flash" size={12} color={theme.primary} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.textPrimary }}>
+                    {language === 'bn' ? preset.noteBn : preset.noteEn}
+                  </Text>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.primary }}>
+                    ৳{preset.amount}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
             {/* Quick Paste bKash / Nagad SMS Auto-Fill */}
             <TouchableOpacity
               onPress={() => setSmsOpen((v) => !v)}
