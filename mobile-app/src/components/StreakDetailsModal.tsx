@@ -88,7 +88,15 @@ export const StreakDetailsModal: React.FC<StreakDetailsModalProps> = ({
   const progressTo80 = Math.min(100, Math.round((monthDone / Math.max(1, monthTarget)) * 100));
   const spotsLeft = streakSummary.reward_spots_remaining ?? 100;
 
-  const activeOffers = lbData?.offers || [];
+  const activeOffers = (lbData?.offers || []).filter((o) => {
+    const txt = `${o.title || ''} ${o.description || ''}`.toLowerCase();
+    return !(
+      txt.includes('update live') ||
+      txt.includes('ota patch') ||
+      txt.includes('check for updates') ||
+      txt.includes('newest apk')
+    );
+  });
   const userApps = lbData?.applications || [];
   const top10 = lbData?.top_10 || [];
 

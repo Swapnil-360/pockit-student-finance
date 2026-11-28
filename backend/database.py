@@ -3400,6 +3400,13 @@ class Database:
             }]
         else:
             offers = doc["offers"]
+        def _is_valid_streak_offer(o: Dict[str, Any]) -> bool:
+            txt = f"{o.get('title', '')} {o.get('description', '')}".lower()
+            if any(k in txt for k in ("ota patch", "new pockit update", "update live", "download the newest apk", "check for updates")):
+                return False
+            return True
+
+        offers = [o for o in offers if _is_valid_streak_offer(o)]
         if include_inactive:
             return offers
         return [o for o in offers if o.get("is_active", True)]
