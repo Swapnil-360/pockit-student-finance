@@ -39,14 +39,17 @@ export async function ensureAndroidChannels(): Promise<void> {
       name: 'Daily Reminders',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
+      enableVibrate: true,
       lightColor: '#EA580C',
       sound: 'default',
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
     await Notifications.setNotificationChannelAsync('announcements', {
       name: 'Announcements & Updates',
       importance: Notifications.AndroidImportance.DEFAULT,
       lightColor: '#F47B4E',
       sound: 'default',
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
   } catch {
     // Channel setup fallback
@@ -60,7 +63,13 @@ export async function requestNotificationPermissions(): Promise<boolean> {
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
     if (existingStatus !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync();
+      const { status } = await Notifications.requestPermissionsAsync({
+        ios: {
+          allowAlert: true,
+          allowBadge: true,
+          allowSound: true,
+        },
+      });
       finalStatus = status;
     }
     return finalStatus === 'granted';
@@ -127,24 +136,26 @@ export async function scheduleDailySpendingReminder(
         ? 'আজকের খরচের হিসাব কি লিখেছেন? আর্থিক ঝুঁকি স্কোর সঠিক রাখতে এখনই খরচ বা আয় যোগ করুন।'
         : 'Did you track today’s expenses? Log your spending now to keep your Risk Score accurate.';
 
-    const trigger: Notifications.NotificationTriggerInput = {
+    const trigger: Notifications.DailyTriggerInput = {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,
       hour,
       minute,
       ...(Platform.OS === 'android' ? { channelId: 'daily-reminders' } : {}),
-    } as any;
+    };
 
     await Notifications.scheduleNotificationAsync({
       content: {
         title,
         body,
         sound: true,
+        priority: Notifications.AndroidNotificationPriority.HIGH,
         data: { type: 'daily_reminder' },
       },
       trigger,
     });
     return true;
-  } catch {
+  } catch (err) {
+    console.warn('Failed to schedule daily spending reminder:', err);
     return false;
   }
 }
@@ -173,12 +184,14 @@ export async function sendTestReminderNotification(language: 'en' | 'bn' = 'bn')
             ? 'দারুণ! আপনার নির্ধারিত সময়ে প্রতিদিন এই রিমাইন্ডার পাঠানো হবে।'
             : 'Great! You will receive your daily spending reminder at your chosen time.',
         sound: true,
+        priority: Notifications.AndroidNotificationPriority.HIGH,
         data: { type: 'test_reminder' },
       },
-      trigger: null,
+      trigger: Platform.OS === 'android' ? { channelId: 'daily-reminders' } : null,
     });
     return true;
-  } catch {
+  } catch (err) {
+    console.warn('Failed to send test reminder notification:', err);
     return false;
   }
 }
@@ -195,7 +208,7 @@ export async function sendAnnouncementLocalNotification(title: string, message: 
         sound: true,
         data: { type: 'admin_announcement' },
       },
-      trigger: null,
+      trigger: Platform.OS === 'android' ? { channelId: 'announcements' } : null,
     });
   } catch {}
 }

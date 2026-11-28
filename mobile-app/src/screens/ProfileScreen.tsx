@@ -13,6 +13,7 @@ import {
   Image,
   Platform,
   StatusBar,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
@@ -152,10 +153,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     loadProfile();
     loadSubscription();
     loadStreakStats();
-    getDailyReminderSettings().then((s) => {
-      setDailyReminderEnabled(s.enabled);
+    getDailyReminderSettings().then(async (s) => {
       setReminderHour(s.hour);
       setReminderMinute(s.minute);
+      if (Platform.OS !== 'web' && s.enabled) {
+        try {
+          const { status } = await Notifications.getPermissionsAsync();
+          setDailyReminderEnabled(status === 'granted');
+          return;
+        } catch {}
+      }
+      setDailyReminderEnabled(s.enabled);
     });
   }, [user.id]);
 
@@ -834,7 +842,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           {/* Row 3: Daily Spending Reminder */}
           <View style={styles.preferenceRow}>
             <TouchableOpacity
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 }}
               onPress={() => {
                 try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
                 setReminderModalVisible(true);
@@ -845,10 +853,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 <Ionicons name="notifications" size={16} color="#D97706" />
               </View>
               <View style={styles.prefTextCol}>
-                <Text style={[styles.prefTitle, { color: theme.textPrimary }]}>
+                <Text style={[styles.prefTitle, { color: theme.textPrimary }]} numberOfLines={1}>
                   {language === 'bn' ? 'দৈনিক খরচের রিমাইন্ডার' : 'Daily Spending Reminder'}
                 </Text>
-                <Text style={[styles.prefSub, { color: theme.textSecondary }]}>
+                <Text style={[styles.prefSub, { color: theme.textSecondary }]} numberOfLines={1}>
                   {dailyReminderEnabled
                     ? language === 'bn'
                       ? `প্রতিদিন ${formatReminderTime(reminderHour, reminderMinute)} • সময় বদলাতে ট্যাপ করুন`
@@ -869,7 +877,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       language === 'bn' ? 'অনুমতি প্রয়োজন' : 'Permission Required',
                       language === 'bn'
                         ? 'দৈনিক রিমাইন্ডার পেতে ফোনের Settings থেকে Pockit-এর Notification অনুমতি চালু করুন।'
-                        : 'Please allow Notifications for Pockit in your phone settings to receive daily reminders.'
+                        : 'Please allow Notifications for Pockit in your phone settings to receive daily reminders.',
+                      [
+                        { text: language === 'bn' ? 'বাতিল' : 'Cancel', style: 'cancel' },
+                        { text: language === 'bn' ? 'Settings খুলুন' : 'Open Settings', onPress: () => Linking.openSettings() },
+                      ]
                     );
                     setDailyReminderEnabled(false);
                     await saveDailyReminderSettings({ enabled: false, hour: reminderHour, minute: reminderMinute });
@@ -883,8 +895,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   await cancelDailySpendingReminder();
                 }
               }}
-              trackColor={{ false: theme.border, true: theme.primary }}
+              trackColor={{ false: isDark ? '#374151' : '#D1D5DB', true: theme.primary }}
               thumbColor="#FFFFFF"
+              ios_backgroundColor={isDark ? '#374151' : '#D1D5DB'}
+              style={Platform.OS === 'android' ? { transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }], marginRight: -4 } : undefined}
             />
           </View>
 
@@ -2380,7 +2394,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       language === 'bn' ? 'অনুমতি প্রয়োজন' : 'Permission Required',
                       language === 'bn'
                         ? 'নোটিফিকেশন টেস্ট করতে Settings থেকে অনুমতি দিন।'
-                        : 'Please enable notifications in your phone settings to test.'
+                        : 'Please enable notifications in your phone settings to test.',
+                      [
+                        { text: language === 'bn' ? 'বাতিল' : 'Cancel', style: 'cancel' },
+                        { text: language === 'bn' ? 'Settings খুলুন' : 'Open Settings', onPress: () => Linking.openSettings() },
+                      ]
                     );
                   }
                 }}
@@ -2406,7 +2424,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       language === 'bn' ? 'অনুমতি প্রয়োজন' : 'Permission Required',
                       language === 'bn'
                         ? 'নোটিফিকেশন চালু করতে ফোনের Settings থেকে অনুমতি দিন।'
-                        : 'Please allow Notifications in your phone settings.'
+                        : 'Please allow Notifications in your phone settings.',
+                      [
+                        { text: language === 'bn' ? 'বাতিল' : 'Cancel', style: 'cancel' },
+                        { text: language === 'bn' ? 'Settings খুলুন' : 'Open Settings', onPress: () => Linking.openSettings() },
+                      ]
                     );
                     return;
                   }
@@ -2761,6 +2783,7 @@ const styles = StyleSheet.create({
   },
   prefTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   prefTitle: {
     fontSize: 14,
