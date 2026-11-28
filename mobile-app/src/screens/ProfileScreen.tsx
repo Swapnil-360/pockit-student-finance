@@ -867,9 +867,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </Text>
               </View>
             </TouchableOpacity>
-            <Switch
-              value={dailyReminderEnabled}
-              onValueChange={async (val) => {
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={async () => {
+                try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
+                const val = !dailyReminderEnabled;
                 if (val) {
                   const ok = await scheduleDailySpendingReminder(language, reminderHour, reminderMinute);
                   if (!ok && Platform.OS !== 'web') {
@@ -895,11 +897,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   await cancelDailySpendingReminder();
                 }
               }}
-              trackColor={{ false: isDark ? '#374151' : '#D1D5DB', true: theme.primary }}
-              thumbColor="#FFFFFF"
-              ios_backgroundColor={isDark ? '#374151' : '#D1D5DB'}
-              style={Platform.OS === 'android' ? { transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }], marginRight: -4 } : undefined}
-            />
+              style={[
+                styles.customSwitchTrack,
+                {
+                  backgroundColor: dailyReminderEnabled
+                    ? theme.primary
+                    : isDark
+                    ? '#2A3038'
+                    : '#CBD5E1',
+                  justifyContent: dailyReminderEnabled ? 'flex-end' : 'flex-start',
+                },
+              ]}
+            >
+              <View style={styles.customSwitchThumb} />
+            </TouchableOpacity>
           </View>
 
           <View style={[styles.prefDivider, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : theme.borderSubtle }]} />
@@ -2805,6 +2816,26 @@ const styles = StyleSheet.create({
   prefActionText: {
     fontSize: 11,
     fontWeight: '700',
+  },
+  customSwitchTrack: {
+    width: 44,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  customSwitchThumb: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
   },
   prefDivider: {
     height: 1,
