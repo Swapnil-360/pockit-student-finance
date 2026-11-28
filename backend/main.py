@@ -14,12 +14,17 @@ Integrates:
 """
 
 from contextlib import asynccontextmanager
+import base64
+import hashlib
+import hmac
 import io
 import json
+import os
+import time
 import uuid
 from typing import Any, Dict, List, Optional
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -96,6 +101,46 @@ from gemini_advisor import (
     ask_smart_coach
 )
 from feedback_store import feedback_store
+
+_USER_TOKEN_SECRET = (
+    os.getenv("USER_TOKEN_SECRET")
+    or os.getenv("ADMIN_JWT_SECRET")
+    or "pockit-user-token-secret-2026"
+).encode("utf-8")
+
+
+def create_user_token(user_id: str, ttl_seconds: int = 86400 * 30) -> str:
+    payload = json.dumps({"uid": user_id, "exp": int(time.time()) + ttl_seconds})
+    b64 = base64.urlsafe_b64encode(payload.encode("utf-8")).decode("utf-8")
+    sig = hmac.new(_USER_TOKEN_SECRET, b64.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def verify_user_token(token: str) -> Optional[str]:
+    try:
+        b64, sig = token.split(".", 1)
+        expected = hmac.new(_USER_TOKEN_SECRET, b64.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        data = json.loads(base64.urlsafe_b64decode(b64.encode("utf-8")).decode("utf-8"))
+        if int(data.get("exp", 0)) < int(time.time()):
+            return None
+        return str(data.get("uid") or "")
+    except Exception:
+        return None
+
+
+def verify_optional_user_ownership(target_user_id: str, authorization: Optional[str]) -> None:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return
+    token = authorization.split(" ", 1)[1].strip()
+    if not token or token.startswith("token_"):
+        return
+    token_uid = verify_user_token(token)
+    if not token_uid:
+        raise HTTPException(status_code=401, detail="Invalid or expired session token.")
+    if token_uid != target_user_id:
+        raise HTTPException(status_code=403, detail="Forbidden: token does not match requested user.")
 
 
 @asynccontextmanager
@@ -385,7 +430,7 @@ def get_schema_options():
 def register_user(req: UserRegisterRequest):
     try:
         user = db.create_user(req.email, req.password, req.full_name)
-        token = f"token_{user['id']}"
+        token = create_user_token(user['id'])
         pro_info = db.check_pro_status(user['id'])
         return AuthResponse(
             status="success",
@@ -415,7 +460,7 @@ def login_user(req: UserLoginRequest):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
 
     profile = db.get_profile(user['id'])
-    token = f"token_{user['id']}"
+    token = create_user_token(user['id'])
     pro_info = db.check_pro_status(user['id'])
     has_pin = bool(user.get('pin_code_hash'))
     return AuthResponse(
@@ -441,7 +486,7 @@ def google_sign_in(req: GoogleAuthRequest):
     """Sign In / Sign Up using Google account with avatar and name."""
     user = db.google_auth(req.email, req.full_name, req.avatar_url)
     profile = db.get_profile(user['id'])
-    token = f"token_{user['id']}"
+    token = create_user_token(user['id'])
     pro_info = db.check_pro_status(user['id'])
     has_pin = bool(user.get('pin_code_hash'))
     return AuthResponse(
@@ -513,7 +558,7 @@ def demo_login():
             subscription_expiry=pro_info.get('expiry')
         ),
         has_profile=profile is not None,
-        token="token_demo_student_001"
+        token=create_user_token("demo_student_001")
     )
 
 
@@ -643,8 +688,9 @@ def forgot_password_reset(req: ForgotPasswordRequest):
 
 
 @app.delete("/api/user/{user_id}")
-def delete_student_account(user_id: str):
+def delete_student_account(user_id: str, authorization: Optional[str] = Header(None)):
     """Permanently deletes student account and all related records from database."""
+    verify_optional_user_ownership(user_id, authorization)
     try:
         success = db.delete_user(user_id)
         if not success:
@@ -1369,8 +1415,9 @@ def get_month_rollover_status_endpoint(user_id: str):
 
 
 @app.post("/api/month/apply-rollover")
-def apply_month_rollover_endpoint(req: MonthRolloverApplyRequest):
+def apply_month_rollover_endpoint(req: MonthRolloverApplyRequest, authorization: Optional[str] = Header(None)):
     """Applies or dismisses new-month carryover and optionally updates baseline obligations."""
+    verify_optional_user_ownership(req.user_id, authorization)
     try:
         now = db._dhaka_now()
         current_month = now.strftime("%Y-%m")

@@ -4,6 +4,25 @@ All notable changes to the **Pockit** platform are documented in this file in re
 
 ---
 
+## [2.1.0] — 2026-11-28
+
+### New-Month Rollover, Quick Presets, 7-Day Chart, App-Matched Guide & Security Hardening
+- **Smart New-Month Rollover & Carryover (`backend/database.py`, `backend/main.py`, `NewMonthRolloverModal.tsx`):**
+  - Added `/api/month/rollover-status/{user_id}` and `/api/month/apply-rollover` with automatic previous-month archiving (`monthly_archives`), Supabase rollover state mirroring (`__rollover_{user_id}_{month}__`), unsettled `peer_debts` summary, and 1-tap balance carryover.
+- **Mobile UX Enhancements:**
+  - Added 1-tap **Quick Expense Presets** (`Lunch ৳80`, `Rickshaw ৳30`, `Tea & Snacks ৳25`, `Groceries ৳150`) in `LogExpenseModal.tsx`.
+  - Connected `SpendingActivityChart.tsx` to real 7-day `daily_trend` data vs `daily_safe_to_spend` on `HomeScreen.tsx`.
+  - Replaced generated App Guide images with code-built, app-matched miniature UI previews in `FeatureWalkthroughModal.tsx`.
+  - Fixed Daily Spending Reminder layout & Android toggle in `ProfileScreen.tsx` and notification channel/permission handling in `notifications.ts`.
+  - Added `AppErrorBoundary` and offline-queue sync status pill in `App.tsx`.
+- **Security & Admin Updates:**
+  - Upgraded password & 4-digit PIN hashing in `backend/database.py` to salted `hashlib.scrypt` with transparent legacy SHA-256 migration.
+  - Added signed HMAC user Bearer tokens (`create_user_token` / `verify_user_token`) in `backend/main.py` and automatic `Authorization: Bearer` header injection in `mobile-app/src/services/api.ts`.
+  - Added **Auto App Update Broadcaster** in `admin-panel/src/pages/ExportsAndSettingsPage.tsx`.
+  - Filtered app update notices out of `get_streak_offers()` and `StreakDetailsModal.tsx`.
+
+---
+
 ## [2.12.0] — 2026-11-24
 
 ### Dual-Mode Goal Vault, Mid-Month Mess Meal Assistant & Web App Cashflow Ledger Deletion Fix

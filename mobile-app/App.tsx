@@ -34,6 +34,7 @@ import { QuickActionModal } from './src/components/QuickActionModal';
 import { ProSubscriptionModal } from './src/components/ProSubscriptionModal';
 import { AmbientGlowBackground } from './src/components/AmbientGlowBackground';
 import { FeatureWalkthroughModal } from './src/components/FeatureWalkthroughModal';
+import { getOfflineQueue } from './src/services/offlineQueue';
 import {
   fetchDashboard,
   checkServerSync,
@@ -57,11 +58,50 @@ WebBrowser.maybeCompleteAuthSession();
 
 type TabKey = 'home' | 'ledger' | 'goals' | 'coach' | 'profile';
 
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; errorMsg: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, errorMsg: '' };
+  }
+
+  static getDerivedStateFromError(error: any) {
+    return { hasError: true, errorMsg: String(error?.message || error || 'Unexpected error') };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={{ flex: 1, backgroundColor: '#121417', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <Ionicons name="alert-circle" size={44} color="#F47B4E" />
+          <Text style={{ color: '#F8FAFC', fontSize: 18, fontWeight: '800', marginTop: 12, textAlign: 'center' }}>
+            Something went wrong
+          </Text>
+          <Text style={{ color: '#A0AEC0', fontSize: 12.5, marginTop: 6, textAlign: 'center', marginBottom: 18 }}>
+            {this.state.errorMsg}
+          </Text>
+          <TouchableOpacity
+            onPress={() => this.setState({ hasError: false, errorMsg: '' })}
+            style={{ backgroundColor: '#F47B4E', paddingHorizontal: 20, paddingVertical: 11, borderRadius: 12 }}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>Reload Pockit</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AppContent />
+        <AppErrorBoundary>
+          <AppContent />
+        </AppErrorBoundary>
       </ThemeProvider>
     </SafeAreaProvider>
   );
@@ -78,6 +118,7 @@ function AppContent() {
   const [language, setLanguage] = useState<Language>('en');
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [walkthroughVisible, setWalkthroughVisible] = useState(false);
@@ -242,10 +283,12 @@ function AppContent() {
   }, [user?.id, language]);
 
   useEffect(() => {
+    getOfflineQueue().then((q) => setPendingOfflineCount(q.length)).catch(() => {});
     return subscribeDashboardCache((uid, nextDash) => {
       if (user?.id === uid) {
         setDashboard(nextDash);
       }
+      getOfflineQueue().then((q) => setPendingOfflineCount(q.length)).catch(() => {});
     });
   }, [user?.id]);
 
@@ -731,6 +774,41 @@ function AppContent() {
         onOpenExpense={() => setLogModalVisible(true)}
         language={language}
       />
+
+      {/* Offline Queue Status Pill */}
+      {pendingOfflineCount > 0 && (
+        <TouchableOpacity
+          onPress={async () => {
+            await syncPendingOfflineActions().catch(() => 0);
+            const q = await getOfflineQueue().catch(() => []);
+            setPendingOfflineCount(q.length);
+            if (q.length === 0) refreshData();
+          }}
+          activeOpacity={0.85}
+          style={{
+            position: 'absolute',
+            bottom: Math.max(insets.bottom, 12) + 78,
+            alignSelf: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: isDark ? '#22262B' : '#FFF7ED',
+            borderWidth: 1,
+            borderColor: '#F47B4E',
+            elevation: 4,
+          }}
+        >
+          <Ionicons name="cloud-upload-outline" size={14} color="#F47B4E" />
+          <Text style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#F8FAFC' : '#9A3412' }}>
+            {language === 'bn'
+              ? `${pendingOfflineCount}টি অফলাইন হিসাব সিঙ্ক বাকি • ট্যাপ করুন`
+              : `${pendingOfflineCount} offline item(s) pending sync • Tap`}
+          </Text>
+        </TouchableOpacity>
+      )}
 
       {/* Global Log Expense Modal */}
       <LogExpenseModal

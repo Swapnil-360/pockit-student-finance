@@ -9,8 +9,10 @@ Provides thread-safe SQLite operations with full support for:
 """
 
 import hashlib
+import hmac
 import json
 import math
+import secrets
 import sqlite3
 import time
 import uuid
@@ -132,8 +134,27 @@ class Database:
         conn.row_factory = sqlite3.Row
         return conn
 
+    def _hash_secret(self, secret: str) -> str:
+        salt = secrets.token_hex(16)
+        dk = hashlib.scrypt(secret.encode('utf-8'), salt=salt.encode('utf-8'), n=16384, r=8, p=1, dklen=32)
+        return f"scrypt${salt}${dk.hex()}"
+
+    def _verify_secret(self, secret: str, stored_hash: str) -> bool:
+        if not stored_hash:
+            return False
+        if stored_hash.startswith("scrypt$"):
+            parts = stored_hash.split("$", 2)
+            if len(parts) != 3:
+                return False
+            _, salt, expected_hex = parts
+            dk = hashlib.scrypt(secret.encode('utf-8'), salt=salt.encode('utf-8'), n=16384, r=8, p=1, dklen=32)
+            return hmac.compare_digest(dk.hex(), expected_hex)
+        # Legacy unsalted SHA-256 verification (auto-upgraded on login/PIN verify)
+        legacy = hashlib.sha256(secret.encode('utf-8')).hexdigest()
+        return hmac.compare_digest(legacy, stored_hash)
+
     def _hash_password(self, password: str) -> str:
-        return hashlib.sha256(password.encode('utf-8')).hexdigest()
+        return self._hash_secret(password)
 
     def _init_tables(self):
         with self._get_connection() as conn:
@@ -593,16 +614,24 @@ class Database:
         return {"id": user_id, "email": email_clean, "full_name": full_name, "calling_name": calling_val}
 
     def authenticate_user(self, email: str, password: str) -> Optional[Dict[str, Any]]:
-        hashed = self._hash_password(password)
+        email_clean = email.lower().strip()
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
-                SELECT id, email, full_name, calling_name, is_demo, is_pro, subscription_expiry, pin_code_hash, avatar_url FROM users
-                WHERE email = ? AND password_hash = ?
-            """, (email.lower().strip(), hashed))
+                SELECT id, email, password_hash, full_name, calling_name, is_demo, is_pro, subscription_expiry, pin_code_hash, avatar_url FROM users
+                WHERE email = ?
+            """, (email_clean,))
             row = cursor.fetchone()
-            if row:
-                return dict(row)
+            if row and self._verify_secret(password, row["password_hash"]):
+                if not str(row["password_hash"]).startswith("scrypt$"):
+                    cursor.execute(
+                        "UPDATE users SET password_hash = ? WHERE id = ?",
+                        (self._hash_secret(password), row["id"]),
+                    )
+                    conn.commit()
+                user_dict = dict(row)
+                user_dict.pop("password_hash", None)
+                return user_dict
 
         # Supabase Cloud fallback (e.g. if Render container was restarted)
         if self.supabase:
@@ -1946,7 +1975,7 @@ class Database:
 
     # --- SECURITY PIN & PASSWORD RESET ---
     def set_user_pin(self, user_id: str, pin: str) -> bool:
-        hashed_pin = hashlib.sha256(pin.strip().encode('utf-8')).hexdigest()
+        hashed_pin = self._hash_secret(pin.strip())
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("UPDATE users SET pin_code_hash = ? WHERE id = ?", (hashed_pin, user_id))
@@ -1954,13 +1983,19 @@ class Database:
             return cursor.rowcount > 0
 
     def verify_user_pin(self, user_id: str, pin: str) -> bool:
-        hashed_pin = hashlib.sha256(pin.strip().encode('utf-8')).hexdigest()
+        clean_pin = pin.strip()
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT pin_code_hash FROM users WHERE id = ?", (user_id,))
             row = cursor.fetchone()
-            if row and row['pin_code_hash']:
-                return row['pin_code_hash'] == hashed_pin
+            if row and row['pin_code_hash'] and self._verify_secret(clean_pin, row['pin_code_hash']):
+                if not str(row['pin_code_hash']).startswith("scrypt$"):
+                    cursor.execute(
+                        "UPDATE users SET pin_code_hash = ? WHERE id = ?",
+                        (self._hash_secret(clean_pin), user_id),
+                    )
+                    conn.commit()
+                return True
             return False
 
     def reset_user_password(self, email: str, new_password: str) -> bool:
@@ -2054,6 +2089,37 @@ class Database:
             )
             already_archived = cursor.fetchone() is not None
 
+        if not already_done and self.supabase:
+            try:
+                sb_rollover = self._get_global_doc(f"__rollover_{user_id}_{current_month}__")
+                if sb_rollover and sb_rollover.get("action"):
+                    already_done = True
+                    with self._get_connection() as conn:
+                        conn.execute(
+                            "INSERT OR REPLACE INTO month_rollovers (user_id, month, action, carry_over_amount) VALUES (?, ?, ?, ?)",
+                            (user_id, current_month, str(sb_rollover.get("action")), float(sb_rollover.get("carry_over_amount", 0.0))),
+                        )
+                        conn.commit()
+            except Exception:
+                pass
+
+        if not already_archived and self.supabase:
+            try:
+                sb_uid = self._to_uuid(user_id)
+                if sb_uid:
+                    res = (
+                        self.supabase.table('monthly_archives')
+                        .select('id')
+                        .eq('user_id', sb_uid)
+                        .eq('month', prev_month)
+                        .limit(1)
+                        .execute()
+                    )
+                    if res.data and len(res.data) > 0:
+                        already_archived = True
+            except Exception:
+                pass
+
         prev_agg = self.get_monthly_aggregates(user_id, prev_month)
         prev_incomes = self.get_incomes(user_id, prev_month)
         prev_spent = float(prev_agg.get("total_spent", 0.0) or 0.0)
@@ -2120,6 +2186,14 @@ class Database:
                 VALUES (?, ?, ?, ?)
             """, (user_id, month, action, float(carry_over_amount)))
             conn.commit()
+        try:
+            self._save_global_doc(
+                f"__rollover_{user_id}_{month}__",
+                {"action": action, "carry_over_amount": float(carry_over_amount)},
+                owner_user_id=user_id,
+            )
+        except Exception:
+            pass
 
     # --- GOAL-BASED SAVINGS VAULT & TIMELINE ENGINE ---
     def _format_goal_data(self, row: sqlite3.Row) -> Dict[str, Any]:

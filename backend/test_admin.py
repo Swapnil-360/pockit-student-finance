@@ -62,6 +62,22 @@ def test_admin_suite():
     assert ann_res.status_code == 200
     assert "announcements" in ann_res.json()
 
+    # 10. Scrypt hashing, signed user tokens & month rollover endpoints
+    from database import db
+    from main import create_user_token, verify_user_token
+    h = db._hash_password("TestPass123!")
+    assert h.startswith("scrypt$")
+    assert db._verify_secret("TestPass123!", h) is True
+    assert db._verify_secret("WrongPass", h) is False
+
+    tok = create_user_token("demo_student_001")
+    assert verify_user_token(tok) == "demo_student_001"
+    assert verify_user_token(tok + "tamper") is None
+
+    roll_res = client.get("/api/month/rollover-status/demo_student_001")
+    assert roll_res.status_code == 200, roll_res.text
+    assert "needs_rollover" in roll_res.json()
+
     print("ALL ADMIN PANEL TESTS PASSED!")
 
 

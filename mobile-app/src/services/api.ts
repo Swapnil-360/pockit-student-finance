@@ -152,8 +152,21 @@ export async function fetchWithTimeout(url: string, options: RequestInit = {}, t
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const headers: Record<string, string> = {
+      ...(options.headers as Record<string, string> | undefined),
+    };
+    if (!headers['Authorization'] && !headers['authorization']) {
+      const token =
+        MEMORY_CACHE.get(STORAGE_KEYS.TOKEN) ||
+        (await AsyncStorage.getItem(STORAGE_KEYS.TOKEN).catch(() => null));
+      if (token) {
+        MEMORY_CACHE.set(STORAGE_KEYS.TOKEN, token);
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+    }
     const response = await fetch(url, {
       ...options,
+      headers,
       signal: controller.signal,
     });
     return response;
