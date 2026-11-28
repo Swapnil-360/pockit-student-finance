@@ -1583,14 +1583,21 @@ export async function fetchSubscriptionStatus(userId: string): Promise<{ is_pro:
 
 // --- AI COACH & SIMULATOR ---
 export async function fetchAiCoachAdvice(userId: string): Promise<AiCoachData> {
+  const cacheKey = `@pockit_coach_${userId}`;
   try {
-    const res = await fetch(`${API_BASE_URL}/api/ai-coach`, {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/ai-coach`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: userId })
-    });
-    if (res.ok) return await res.json();
+    }, 15000);
+    if (res.ok) {
+      const data: AiCoachData = await res.json();
+      writeCache(cacheKey, data);
+      return data;
+    }
   } catch (e) {}
+  const cached = await readCache<AiCoachData>(cacheKey);
+  if (cached) return cached;
   return {
     daily_budget_advice_en: "Maintain disciplined daily spending within your safe limit.",
     daily_budget_advice_bn: "আপনার দৈনিক নিরাপদ বাজেটের মধ্যে খরচ সীমাবদ্ধ রাখুন।",

@@ -11,6 +11,7 @@ import {
   StatusBar,
   Dimensions,
   Modal,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -21,6 +22,7 @@ import { GlassCard } from '../components/GlassCard';
 import {
   fetchCalendarLedger,
   getCachedCalendarLedger,
+  updateExpense,
   deleteExpense,
   deleteIncome,
   fetchPeerDebts,
@@ -61,6 +63,12 @@ export const CalendarLedgerScreen: React.FC<CalendarLedgerScreenProps> = ({
   const [typeFilter, setTypeFilter] = useState<'all' | 'income' | 'expense' | 'debts'>('all');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteConfirmTx, setDeleteConfirmTx] = useState<LedgerTransactionItem | null>(null);
+  const [editingTx, setEditingTx] = useState<LedgerTransactionItem | null>(null);
+  const [editAmount, setEditAmount] = useState('');
+  const [editCategory, setEditCategory] = useState('Food');
+  const [editPaymentMethod, setEditPaymentMethod] = useState('Cash');
+  const [editNote, setEditNote] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [deleteConfirmDebt, setDeleteConfirmDebt] = useState<PeerDebtItem | null>(null);
   const [debtModalVisible, setDebtModalVisible] = useState(false);
   const [debtsSummary, setDebtsSummary] = useState<PeerDebtSummary | null>(null);
@@ -1073,19 +1081,38 @@ export const CalendarLedgerScreen: React.FC<CalendarLedgerScreenProps> = ({
                           {isIncome ? `+৳${tx.amount}` : `-৳${tx.amount}`}
                         </Text>
 
-                        <TouchableOpacity
-                          style={styles.deleteBtn}
-                          onPress={() => handleDelete(tx)}
-                          disabled={isDeleting}
-                          activeOpacity={0.7}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        >
-                          {isDeleting ? (
-                            <ActivityIndicator size="small" color={theme.textMuted} />
-                          ) : (
-                            <Ionicons name="trash-outline" size={16} color={theme.textMuted} />
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          {!isIncome && (
+                            <TouchableOpacity
+                              style={styles.deleteBtn}
+                              onPress={() => {
+                                try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
+                                setEditingTx(tx);
+                                setEditAmount(String(tx.amount));
+                                setEditCategory(tx.category_or_source || 'Food');
+                                setEditPaymentMethod(tx.payment_method || 'Cash');
+                                setEditNote(tx.note || '');
+                              }}
+                              activeOpacity={0.7}
+                              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                            >
+                              <Ionicons name="create-outline" size={16} color={theme.textMuted} />
+                            </TouchableOpacity>
                           )}
-                        </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.deleteBtn}
+                            onPress={() => handleDelete(tx)}
+                            disabled={isDeleting}
+                            activeOpacity={0.7}
+                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          >
+                            {isDeleting ? (
+                              <ActivityIndicator size="small" color={theme.textMuted} />
+                            ) : (
+                              <Ionicons name="trash-outline" size={16} color={theme.textMuted} />
+                            )}
+                          </TouchableOpacity>
+                        </View>
                       </View>
                     </View>
                   </GlassCard>
@@ -1095,6 +1122,160 @@ export const CalendarLedgerScreen: React.FC<CalendarLedgerScreenProps> = ({
           )
         )}
       </ScrollView>
+
+      {/* Edit Expense Modal */}
+      <Modal
+        visible={editingTx !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditingTx(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View
+            style={[
+              styles.confirmCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                width: '92%',
+                maxWidth: 400,
+                padding: 20,
+              },
+            ]}
+          >
+            <Text style={[styles.confirmTitle, { color: theme.textPrimary, marginBottom: 12 }]}>
+              {language === 'bn' ? 'খরচ সম্পাদনা করুন' : 'Edit Expense'}
+            </Text>
+
+            <TextInput
+              value={editAmount}
+              onChangeText={setEditAmount}
+              keyboardType="numeric"
+              placeholder={language === 'bn' ? 'পরিমাণ (৳)' : 'Amount (৳)'}
+              placeholderTextColor={theme.textMuted}
+              style={{
+                borderWidth: 1,
+                borderColor: theme.border,
+                borderRadius: 12,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                fontSize: 16,
+                fontWeight: '700',
+                color: theme.textPrimary,
+                marginBottom: 10,
+              }}
+            />
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {['Food', 'Transport', 'Entertainment', 'Rent', 'Academic', 'Bills', 'Other'].map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => setEditCategory(cat)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: editCategory === cat ? theme.primary : theme.border,
+                      backgroundColor: editCategory === cat ? theme.terracottaSoft : 'transparent',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: editCategory === cat ? theme.primary : theme.textSecondary }}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank'].map((pm) => (
+                  <TouchableOpacity
+                    key={pm}
+                    onPress={() => setEditPaymentMethod(pm)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: editPaymentMethod === pm ? '#10B981' : theme.border,
+                      backgroundColor: editPaymentMethod === pm ? 'rgba(16,185,129,0.14)' : 'transparent',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: editPaymentMethod === pm ? '#10B981' : theme.textSecondary }}>
+                      {pm}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+
+            <TextInput
+              value={editNote}
+              onChangeText={setEditNote}
+              placeholder={language === 'bn' ? 'নোট (ঐচ্ছিক)' : 'Note (optional)'}
+              placeholderTextColor={theme.textMuted}
+              style={{
+                borderWidth: 1,
+                borderColor: theme.border,
+                borderRadius: 12,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                fontSize: 13.5,
+                color: theme.textPrimary,
+                marginBottom: 14,
+              }}
+            />
+
+            <View style={styles.confirmBtnRow}>
+              <TouchableOpacity
+                style={[styles.confirmCancelBtn, { borderColor: theme.border }]}
+                onPress={() => setEditingTx(null)}
+                disabled={savingEdit}
+              >
+                <Text style={[styles.confirmCancelText, { color: theme.textSecondary }]}>
+                  {language === 'bn' ? 'বাতিল' : 'Cancel'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.confirmDeleteBtn, { backgroundColor: theme.primary }]}
+                disabled={savingEdit}
+                onPress={async () => {
+                  if (!editingTx) return;
+                  const amt = parseFloat(editAmount);
+                  if (isNaN(amt) || amt <= 0) {
+                    Alert.alert('Invalid', language === 'bn' ? 'সঠিক পরিমাণ লিখুন।' : 'Enter a valid amount.');
+                    return;
+                  }
+                  setSavingEdit(true);
+                  try {
+                    await updateExpense(editingTx.id, {
+                      user_id: userId,
+                      amount: amt,
+                      category: editCategory,
+                      payment_method: editPaymentMethod,
+                      note: editNote,
+                    });
+                    setEditingTx(null);
+                    await loadLedger();
+                    onDataChanged();
+                  } catch (e: any) {
+                    Alert.alert('Error', e.message || 'Failed to update expense');
+                  } finally {
+                    setSavingEdit(false);
+                  }
+                }}
+              >
+                <Text style={styles.confirmDeleteText}>
+                  {savingEdit ? '...' : language === 'bn' ? 'সেভ করুন' : 'Save'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Peer Debt Creation Modal */}
       <PeerDebtModal

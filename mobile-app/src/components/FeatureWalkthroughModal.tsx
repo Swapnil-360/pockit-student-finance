@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,8 @@ import {
   ScrollView,
   Platform,
   Dimensions,
+  Animated,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -32,10 +34,33 @@ export const FeatureWalkthroughModal: React.FC<FeatureWalkthroughModalProps> = (
   const { isDark, theme } = useTheme();
   const insets = useSafeAreaInsets();
   const [currentSlide, setCurrentSlide] = useState(0);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    fadeAnim.setValue(0.35);
+    scaleAnim.setValue(0.95);
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 7,
+        tension: 60,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, [currentSlide, visible]);
 
   const SLIDES = [
     {
       id: 'about_pockit',
+      image: require('../../assets/guide/slide-1.png'),
       badgeEn: 'ABOUT POCKIT',
       badgeBn: 'পকেট পরিচিতি',
       titleEn: 'Your Student Money Buddy',
@@ -46,7 +71,7 @@ export const FeatureWalkthroughModal: React.FC<FeatureWalkthroughModalProps> = (
         'Pockit is built specifically for university students in Bangladesh. It takes the anxiety out of your allowance, protects your mess rent upfront, and tells you exactly what you can safely spend each day so you never run dry or borrow from friends.',
       descBn:
         'পকেট বিশেষভাবে বাংলাদেশের বিশ্ববিদ্যালয় শিক্ষার্থীদের জন্য তৈরি। এটি আপনার মেস ভাড়া ও জরুরি খরচ শুরুতেই আলাদা রেখে প্রতিদিনের জন্য একটি নিরাপদ খরচের হিসাব তৈরি করে, যাতে মাস শেষে আর বন্ধুদের কাছে ধার চাইতে না হয়।',
-      icon: 'sparkles-outline',
+      icon: 'wallet-outline',
       accentColor: theme.primary,
       accentBg: theme.terracottaSoft,
       featuresEn: [
@@ -62,6 +87,7 @@ export const FeatureWalkthroughModal: React.FC<FeatureWalkthroughModalProps> = (
     },
     {
       id: 'daily_limit',
+      image: require('../../assets/guide/slide-2.png'),
       badgeEn: 'THREE-BUCKET ENGINE',
       badgeBn: 'তিন-স্তরের বাজেট ইঞ্জিন',
       titleEn: 'Smart Daily Safe Limit',
@@ -88,6 +114,7 @@ export const FeatureWalkthroughModal: React.FC<FeatureWalkthroughModalProps> = (
     },
     {
       id: 'risk_alert',
+      image: require('../../assets/guide/slide-3.png'),
       badgeEn: 'AI RISK MONITOR',
       badgeBn: 'এআই ঝুঁকি পূর্বাভাস',
       titleEn: '0–100% Cash Risk Radar',
@@ -114,6 +141,7 @@ export const FeatureWalkthroughModal: React.FC<FeatureWalkthroughModalProps> = (
     },
     {
       id: 'ledger',
+      image: require('../../assets/guide/slide-4.png'),
       badgeEn: 'DAILY LOG & LEDGER',
       badgeBn: 'দৈনিক হিসাব ও লেজার',
       titleEn: 'Track Cash & bKash in 3 Seconds',
@@ -140,6 +168,7 @@ export const FeatureWalkthroughModal: React.FC<FeatureWalkthroughModalProps> = (
     },
     {
       id: 'smart_coach',
+      image: require('../../assets/guide/slide-5.png'),
       badgeEn: 'GOALS & SMART COACH',
       badgeBn: 'সঞ্চয় লক্ষ্য ও স্মার্ট কোচ',
       titleEn: 'Dream Goals & Campus Senior Coach',
@@ -245,14 +274,26 @@ export const FeatureWalkthroughModal: React.FC<FeatureWalkthroughModalProps> = (
           contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 110 }]}
           showsVerticalScrollIndicator={false}
         >
-          {/* Slide Hero Card */}
-          <View
+          {/* Slide Hero Card (Swipeable + Animated) */}
+          <Animated.View
+            onTouchStart={(e) => {
+              touchStartX.current = e.nativeEvent.pageX;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartX.current === null) return;
+              const dx = e.nativeEvent.pageX - touchStartX.current;
+              touchStartX.current = null;
+              if (dx < -48 && currentSlide < SLIDES.length - 1) handleNext();
+              else if (dx > 48 && currentSlide > 0) handleBack();
+            }}
             style={[
               styles.cardContainer,
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
                 shadowColor: theme.shadowColor,
+                opacity: fadeAnim,
+                transform: [{ scale: scaleAnim }],
               },
             ]}
           >
@@ -269,15 +310,24 @@ export const FeatureWalkthroughModal: React.FC<FeatureWalkthroughModalProps> = (
               </Text>
             </View>
 
-            {/* Central Icon Emblem */}
-            <View style={styles.iconCenterWrap}>
-              <View style={[styles.iconOuterCircle, { backgroundColor: slide.accentBg }]}>
-                <Ionicons
-                  name={slide.icon as keyof typeof Ionicons.glyphMap}
-                  size={44}
-                  color={slide.accentColor}
-                />
-              </View>
+            {/* Custom Fintech Hero Illustration */}
+            <View
+              style={{
+                width: '100%',
+                aspectRatio: 16 / 9,
+                borderRadius: 18,
+                overflow: 'hidden',
+                marginBottom: 18,
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)',
+                backgroundColor: '#0D141C',
+              }}
+            >
+              <Image
+                source={slide.image}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
+              />
             </View>
 
             {/* Title & Subtitle */}
@@ -312,7 +362,7 @@ export const FeatureWalkthroughModal: React.FC<FeatureWalkthroughModalProps> = (
                 </View>
               ))}
             </View>
-          </View>
+          </Animated.View>
         </ScrollView>
 
         {/* Bottom Floating Navigation & Pagination Bar */}

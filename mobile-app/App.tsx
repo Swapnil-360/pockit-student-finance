@@ -22,6 +22,7 @@ import { PinLockScreen } from './src/screens/PinLockScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { OnboardingWizard } from './src/screens/OnboardingWizard';
 import { syncDailyReminderFromStorage } from './src/services/notifications';
+import * as Notifications from 'expo-notifications';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { CalendarLedgerScreen } from './src/screens/CalendarLedgerScreen';
 import { AiCoachScreen } from './src/screens/AiCoachScreen';
@@ -247,6 +248,28 @@ function AppContent() {
       }
     });
   }, [user?.id]);
+
+  // Deep-link when user taps a local notification (e.g. Daily Reminder -> LogExpenseModal)
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let sub: any;
+    try {
+      sub = Notifications.addNotificationResponseReceivedListener((response) => {
+        const nType = response?.notification?.request?.content?.data?.type;
+        if (nType === 'daily_reminder' || nType === 'test_reminder') {
+          setActiveTab('home');
+          setLogModalVisible(true);
+        } else if (nType === 'admin_announcement') {
+          setActiveTab('home');
+        }
+      });
+    } catch {}
+    return () => {
+      try {
+        sub?.remove?.();
+      } catch {}
+    };
+  }, []);
 
   const handleSplashFinish = async (result: {
     user: UserData | null;
