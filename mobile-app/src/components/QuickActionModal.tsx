@@ -86,58 +86,58 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
               : 'Log daily inflow or outflow in under 5 seconds'}
           </Text>
 
-          {/* Action Cards */}
+          {/* Modern 2-Column Action Cards */}
           <View style={styles.actionsGrid}>
+            {/* Log Expense (Primary daily action) */}
+            <TouchableOpacity
+              style={[
+                styles.actionCard,
+                {
+                  backgroundColor: isDark ? '#22262B' : '#F8FAFC',
+                  borderColor: isDark ? 'rgba(244, 123, 78, 0.28)' : 'rgba(244, 123, 78, 0.26)',
+                },
+              ]}
+              onPress={handleExpense}
+              activeOpacity={0.78}
+            >
+              <View style={styles.cardTopRow}>
+                <View style={[styles.iconBox, { backgroundColor: theme.terracottaSoft }]}>
+                  <Ionicons name="arrow-up-outline" size={20} color={theme.primary} />
+                </View>
+                <Ionicons name="add" size={18} color={theme.primary} />
+              </View>
+              <Text style={[styles.actionTitle, { color: theme.textPrimary }]}>
+                {language === 'bn' ? 'খরচ যোগ' : 'Expense'}
+              </Text>
+              <Text style={[styles.actionDesc, { color: theme.textSecondary }]} numberOfLines={2}>
+                {language === 'bn' ? 'খাবার, যাতায়াত, বিল ও অন্যান্য' : 'Food, travel, bills & more'}
+              </Text>
+            </TouchableOpacity>
+
             {/* Add Income */}
             <TouchableOpacity
               style={[
                 styles.actionCard,
                 {
-                  backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#E6F9F0',
-                  borderColor: isDark ? 'rgba(16, 185, 129, 0.25)' : 'rgba(16, 185, 129, 0.35)',
+                  backgroundColor: isDark ? '#22262B' : '#F8FAFC',
+                  borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : 'rgba(16, 185, 129, 0.26)',
                 },
               ]}
               onPress={handleIncome}
-              activeOpacity={0.8}
+              activeOpacity={0.78}
             >
-              <View style={[styles.iconCircle, { backgroundColor: '#10B981' }]}>
-                <Ionicons name="arrow-down" size={22} color="#FFFFFF" />
+              <View style={styles.cardTopRow}>
+                <View style={[styles.iconBox, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#E6F9F0' }]}>
+                  <Ionicons name="arrow-down-outline" size={20} color="#10B981" />
+                </View>
+                <Ionicons name="add" size={18} color="#10B981" />
               </View>
-              <View style={styles.actionTextWrap}>
-                <Text style={[styles.actionTitle, { color: '#047857' }]}>
-                  {language === 'bn' ? 'আয় যোগ' : 'Income'}
-                </Text>
-                <Text style={[styles.actionDesc, { color: isDark ? '#A7F3D0' : '#065F46' }]}>
-                  {language === 'bn' ? 'টিউশন, ভাতা বা উপার্জিত অর্থ' : 'Allowance, tuition, freelancing'}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#047857" />
-            </TouchableOpacity>
-
-            {/* Add Expense */}
-            <TouchableOpacity
-              style={[
-                styles.actionCard,
-                {
-                  backgroundColor: theme.terracottaSoft,
-                  borderColor: isDark ? 'rgba(244, 130, 84, 0.25)' : 'rgba(242, 122, 73, 0.35)',
-                },
-              ]}
-              onPress={handleExpense}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.iconCircle, { backgroundColor: theme.primary }]}>
-                <Ionicons name="arrow-up" size={22} color="#FFFFFF" />
-              </View>
-              <View style={styles.actionTextWrap}>
-                <Text style={[styles.actionTitle, { color: theme.primary }]}>
-                  {language === 'bn' ? 'খরচ যোগ' : 'Expense'}
-                </Text>
-                <Text style={[styles.actionDesc, { color: isDark ? '#FDBA74' : '#C2410C' }]}>
-                  {language === 'bn' ? 'খাবার, মেস ভাড়া, যাতায়াত ইত্যাদি' : 'Food, rent, transport, study'}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.primary} />
+              <Text style={[styles.actionTitle, { color: theme.textPrimary }]}>
+                {language === 'bn' ? 'আয় যোগ' : 'Income'}
+              </Text>
+              <Text style={[styles.actionDesc, { color: theme.textSecondary }]} numberOfLines={2}>
+                {language === 'bn' ? 'টিউশনি, ভাতা বা উপার্জিত অর্থ' : 'Allowance, tuition, freelance'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -188,33 +188,36 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   actionsGrid: {
+    flexDirection: 'row',
     gap: 12,
   },
   actionCard: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    gap: 14,
+    justifyContent: 'space-between',
+    marginBottom: 14,
   },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  iconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionTextWrap: {
-    flex: 1,
-  },
   actionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15.5,
+    fontWeight: '700',
+    marginBottom: 4,
   },
   actionDesc: {
     fontSize: 12,
-    marginTop: 2,
+    lineHeight: 16,
     fontWeight: '500',
   },
 });
