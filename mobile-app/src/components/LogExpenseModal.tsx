@@ -32,7 +32,6 @@ const CATEGORIES = [
   { key: 'Food', en: 'Food & Meals', bn: 'খাবার ও নাস্তা' },
   { key: 'Transport', en: 'Transport', bn: 'যাতায়াত' },
   { key: 'Entertainment', en: 'Hangout & Shopping', bn: 'আড্ডা ও শপিং' },
-  { key: 'Rent', en: 'Rent & Bills', bn: 'মেস ও বিল' },
   { key: 'Academic', en: 'Books & Study', bn: 'বই ও পড়াশোনা' },
   { key: 'Bills', en: 'Recharge / Net', bn: 'রিচার্জ ও নেট' },
   { key: 'Borrowing', en: 'Debt Repayment', bn: 'ধার পরিশোধ' },
@@ -385,6 +384,28 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
                   </TouchableOpacity>
                 );
               })}
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 6,
+                marginBottom: 12,
+                paddingHorizontal: 10,
+                paddingVertical: 7,
+                borderRadius: 10,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F1F5F9',
+                borderWidth: 1,
+                borderColor: theme.border,
+              }}
+            >
+              <Ionicons name="information-circle-outline" size={14} color={theme.slateBlue} />
+              <Text style={{ flex: 1, fontSize: 11, lineHeight: 15, color: theme.textSecondary }}>
+                {language === 'bn'
+                  ? 'নির্দিষ্ট ভাড়া প্রোফাইলে সুরক্ষিত আছে। ভাড়ার বাইরে অতিরিক্ত খরচ হলে অন্যান্য খরচ ব্যবহার করুন অথবা প্রোফাইল থেকে ভাড়া আপডেট করুন।'
+                  : 'Fixed rent is already protected in Profile. For extra rent/utility costs, log under Personal / Other or update Rent in Profile.'}
+              </Text>
             </View>
 
             {/* 3. Payment Method Selector */}
