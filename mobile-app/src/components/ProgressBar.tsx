@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { THEME } from '../constants/theme';
+import { useTheme } from '../constants/ThemeContext';
 import { TRANSLATIONS, Language } from '../constants/translations';
 
 interface ProgressBarProps {
@@ -14,6 +15,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   totalSteps,
   language,
 }) => {
+  const { isDark, theme } = useTheme();
   const t = TRANSLATIONS[language];
   const stepTitles = [
     t.step1Title,
@@ -25,12 +27,12 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>
+        <View style={[styles.badge, { backgroundColor: theme.terracottaSoft, borderColor: 'rgba(244, 123, 78, 0.35)' }]}>
+          <Text style={[styles.badgeText, { color: theme.primary }]}>
             {t.step.toUpperCase()} {currentStep} {t.of.toUpperCase()} {totalSteps}
           </Text>
         </View>
-        <Text style={styles.stepTitle} numberOfLines={1}>
+        <Text style={[styles.stepTitle, { color: theme.textPrimary }]} numberOfLines={1}>
           {stepTitles[currentStep - 1] || ''}
         </Text>
       </View>
@@ -46,6 +48,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
               key={idx}
               style={[
                 styles.segmentTrack,
+                { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.surfaceSubtle },
                 isCompleted && styles.segmentCompleted,
                 isCurrent && styles.segmentCurrent,
               ]}

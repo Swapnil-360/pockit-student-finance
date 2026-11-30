@@ -212,25 +212,25 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   return (
     <View style={[styles.container, { backgroundColor: theme.canvas }]}>
       {/* Top Glass Header with Safe Inset Protection */}
-      <View style={[styles.topHeader, { paddingTop: safeTop }]}>
+      <View style={[styles.topHeader, { paddingTop: safeTop, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.topHeaderRow}>
           <View style={styles.headerLeft}>
             {step > 1 ? (
               <TouchableOpacity
-                style={styles.backCircleBtn}
+                style={[styles.backCircleBtn, { backgroundColor: theme.surfaceSubtle, borderColor: theme.border }]}
                 onPress={handleBack}
                 activeOpacity={0.7}
               >
-                <Ionicons name="arrow-back" size={20} color="#F8FAFC" />
+                <Ionicons name="arrow-back" size={20} color={theme.textPrimary} />
               </TouchableOpacity>
             ) : (
               <BrandLogo size="sm" />
             )}
             <View style={styles.titleColumn}>
-              <Text style={styles.headerTitle} numberOfLines={1}>
+              <Text style={[styles.headerTitle, { color: theme.textPrimary }]} numberOfLines={1}>
                 {BRANDING.appName}
               </Text>
-              <Text style={styles.headerSubtitle} numberOfLines={1}>
+              <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]} numberOfLines={1}>
                 {language === 'bn' ? 'শিক্ষার্থীর আর্থিক প্রোফাইল' : 'Student Financial Baseline'}
               </Text>
             </View>
@@ -239,24 +239,24 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           <View style={styles.headerRightActions}>
             {/* Skip for now button */}
             <TouchableOpacity
-              style={styles.skipBtn}
+              style={[styles.skipBtn, { backgroundColor: theme.surfaceSubtle, borderColor: theme.border }]}
               onPress={handleSkip}
               disabled={submitting}
               activeOpacity={0.7}
             >
-              <Text style={styles.skipBtnText}>
+              <Text style={[styles.skipBtnText, { color: theme.textSecondary }]}>
                 {language === 'bn' ? 'স্কিপ করুন' : 'Skip'}
               </Text>
             </TouchableOpacity>
 
             {/* Language Toggle */}
             <TouchableOpacity
-              style={styles.langPill}
+              style={[styles.langPill, { backgroundColor: theme.terracottaSoft, borderColor: theme.border }]}
               onPress={onToggleLanguage}
               activeOpacity={0.7}
             >
-              <Ionicons name="globe-outline" size={13} color="#38BDF8" style={{ marginRight: 3 }} />
-              <Text style={styles.langPillText}>
+              <Ionicons name="globe-outline" size={13} color={theme.primary} style={{ marginRight: 4 }} />
+              <Text style={[styles.langPillText, { color: theme.primary }]}>
                 {language === 'bn' ? 'English' : 'বাংলা'}
               </Text>
             </TouchableOpacity>
@@ -287,6 +287,27 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   ? 'আপনার পড়াশোনা ও জীবনযাত্রার সাথে মিল রেখে বাজেট তৈরি করতে এটি সাহায্য করে।'
                   : 'Calibrates standard Dhaka student benchmarks based on your university & living situation.'}
               </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginTop: 10,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  backgroundColor: theme.slateBlueTint,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                }}
+              >
+                <Ionicons name="analytics-outline" size={16} color={theme.slateBlue} />
+                <Text style={{ flex: 1, fontSize: 11.5, lineHeight: 16, fontWeight: '600', color: theme.textPrimary }}>
+                  {language === 'bn'
+                    ? 'এই তথ্যগুলো আমাদের ২৪-ফিচার ML ঝুঁকি মডেল এবং বেনামী শিক্ষার্থী অর্থনীতি গবেষণার মাধ্যমে আপনার দৈনিক নিরাপদ বাজেট নির্ধারণ করে।'
+                    : 'Used by our 24-feature ML risk model & anonymized student research dataset to personalize your daily safe limit.'}
+                </Text>
+              </View>
             </View>
 
             <GlassCard style={styles.fieldCard}>
@@ -804,23 +825,26 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         )}
       </ScrollView>
 
-      {/* Floating Glass Sticky Footer with Safe Gesture Bar Padding */}
-      <View style={[styles.bottomFooter, { paddingBottom: safeBottom + 10 }]}>
-        {Platform.OS !== 'web' ? (
-          <BlurView intensity={65} tint="dark" style={StyleSheet.absoluteFill} />
-        ) : (
-          <View style={[StyleSheet.absoluteFill, styles.webFooterBackdrop]} />
-        )}
-
+      {/* Sticky Theme-Matched Footer with Safe Gesture Bar Padding */}
+      <View
+        style={[
+          styles.bottomFooter,
+          {
+            paddingBottom: safeBottom + 10,
+            backgroundColor: theme.surface,
+            borderTopColor: theme.border,
+          },
+        ]}
+      >
         <View style={styles.footerInner}>
           {step > 1 && (
             <TouchableOpacity
-              style={styles.backBtn}
+              style={[styles.backBtn, { backgroundColor: theme.surfaceSubtle, borderColor: theme.border }]}
               onPress={handleBack}
               activeOpacity={0.75}
             >
-              <Ionicons name="arrow-back" size={18} color="rgba(248, 250, 252, 0.7)" />
-              <Text style={styles.backBtnText}>{t.back}</Text>
+              <Ionicons name="arrow-back" size={18} color={theme.textPrimary} />
+              <Text style={[styles.backBtnText, { color: theme.textPrimary }]}>{t.back}</Text>
             </TouchableOpacity>
           )}
 

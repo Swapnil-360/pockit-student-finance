@@ -49,7 +49,7 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
               styles.segmentBtn,
               isSelected && styles.segmentBtnActive,
               isSelected && {
-                backgroundColor: isDark ? 'rgba(244, 123, 78, 0.22)' : 'rgba(244, 123, 78, 0.14)',
+                backgroundColor: isDark ? '#2C211D' : '#FDECE4',
               },
             ]}
             onPress={() => handleChange(opt.value)}
@@ -172,8 +172,8 @@ export const ChoiceChip: React.FC<ChoiceChipProps> = ({
         styles.chip,
         {
           backgroundColor: selected
-            ? (isDark ? 'rgba(244, 123, 78, 0.22)' : 'rgba(244, 123, 78, 0.14)')
-            : (isDark ? 'rgba(15, 23, 42, 0.60)' : '#F1F5F9'),
+            ? (isDark ? '#2C211D' : '#FDECE4')
+            : (isDark ? '#1A1D21' : '#F1F5F9'),
           borderColor: selected
             ? '#F47B4E'
             : (isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(90, 130, 150, 0.22)'),
@@ -584,14 +584,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   segmentBtnActive: {
-    backgroundColor: 'rgba(244, 123, 78, 0.18)',
-    borderWidth: 1,
+    backgroundColor: '#FDECE4',
+    borderWidth: 1.5,
     borderColor: '#F47B4E',
-    shadowColor: '#F47B4E',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
   },
   segmentText: {
     ...THEME.typography.bodyMedium,
@@ -690,14 +685,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   chipActive: {
-    backgroundColor: 'rgba(244, 123, 78, 0.18)',
+    backgroundColor: '#FDECE4',
     borderColor: '#F47B4E',
     borderWidth: 1.5,
-    shadowColor: '#F47B4E',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
   },
   chipText: {
     ...THEME.typography.bodySmall,
@@ -782,13 +772,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   likertStepActive: {
-    backgroundColor: 'rgba(244, 123, 78, 0.22)',
+    backgroundColor: '#FDECE4',
     borderColor: '#F47B4E',
-    shadowColor: '#F47B4E',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 3,
   },
   likertNum: {
     fontSize: 16,
