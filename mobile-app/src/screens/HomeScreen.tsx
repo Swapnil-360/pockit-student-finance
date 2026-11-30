@@ -652,7 +652,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <View style={styles.dreamGoalHeader}>
             <View style={styles.dreamGoalHeaderLeft}>
               <View style={[styles.targetIconBox, { backgroundColor: isDark ? 'rgba(234, 88, 12, 0.18)' : '#FFEDD5' }]}>
-                <Ionicons name="disc-outline" size={18} color="#EA580C" />
+                <Ionicons name="flag-outline" size={18} color="#EA580C" />
               </View>
               <Text style={[styles.dreamGoalHeaderTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
                 {language === 'bn' ? 'স্বপ্নের লক্ষ্য' : 'Dream Goal'}
@@ -753,7 +753,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <View style={styles.streakTopRow}>
             <View style={styles.streakLeftWrap}>
               <View style={styles.flameIconWrap}>
-                <Ionicons name="flame" size={20} color="#EA580C" />
+                <Ionicons name="trending-up-outline" size={20} color="#EA580C" />
               </View>
               <View style={styles.streakTextCol}>
                 <Text style={[styles.streakTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]} numberOfLines={1}>

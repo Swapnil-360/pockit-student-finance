@@ -642,7 +642,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                     },
                   ]}
                 >
-                  <Ionicons name="flame" size={11} color="#EA580C" />
+                  <Ionicons name="trending-up-outline" size={11} color="#EA580C" />
                   <Text style={[styles.freeBadgeText, { color: '#059669' }]}>
                     {myStreak} {language === 'bn' ? 'দিন স্ট্রিক' : 'd Streak'}
                     {myStreakRank ? ` • #${myStreakRank}` : ''}

@@ -123,7 +123,7 @@ export const StreakDetailsModal: React.FC<StreakDetailsModalProps> = ({
                   { backgroundColor: isDark ? 'rgba(244, 123, 78, 0.16)' : '#FFF7ED' },
                 ]}
               >
-                <Ionicons name="flame" size={20} color="#EA580C" />
+                <Ionicons name="trending-up-outline" size={20} color="#EA580C" />
               </View>
               <View>
                 <Text style={[styles.title, { color: theme.textPrimary }]}>
@@ -567,7 +567,7 @@ export const StreakDetailsModal: React.FC<StreakDetailsModalProps> = ({
                         </View>
 
                         <View style={styles.lbRight}>
-                          <Ionicons name="flame" size={14} color="#EA580C" />
+                          <Ionicons name="trending-up-outline" size={14} color="#EA580C" />
                           <Text style={[styles.lbStreakVal, { color: theme.textPrimary }]}>
                             {entry.current_streak}d
                           </Text>
