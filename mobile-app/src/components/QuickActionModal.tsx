@@ -64,6 +64,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
           user_id: userId,
           amount: parsedSms.amount,
           source: 'Other',
+          payment_method: parsedSms.paymentMethod || 'bKash',
           note: `${parsedSms.paymentMethod || 'MFS'}${parsedSms.note ? ` • ${parsedSms.note}` : ''}`,
         });
       } else {
