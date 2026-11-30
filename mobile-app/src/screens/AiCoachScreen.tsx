@@ -327,7 +327,7 @@ export const AiCoachScreen: React.FC<AiCoachScreenProps> = ({
                 }}
                 activeOpacity={0.85}
               >
-                <Ionicons name="sparkles" size={16} color="#FFFFFF" />
+                <Ionicons name="compass-outline" size={16} color="#FFFFFF" />
                 <Text style={styles.primaryTerracottaText} numberOfLines={1}>
                   {t.proUpgradeBtn}
                 </Text>

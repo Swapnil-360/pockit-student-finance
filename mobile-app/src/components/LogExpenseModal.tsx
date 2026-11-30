@@ -16,7 +16,6 @@ import { useTheme } from '../constants/ThemeContext';
 import { TRANSLATIONS, Language } from '../constants/translations';
 import { addExpense } from '../services/api';
 import { parseMobileBankingSms } from '../utils/smsParser';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -482,12 +481,7 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
               disabled={loading}
               activeOpacity={0.88}
             >
-              <LinearGradient
-                colors={['#F47B4E', '#E06A3B']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.ctaGradient}
-              >
+              <View style={[styles.ctaGradient, { backgroundColor: '#F47B4E' }]}>
                 {loading ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
@@ -502,7 +496,7 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
                     {language === 'bn' ? 'খরচ সংরক্ষণ করুন' : 'Save Expense'}
                   </Text>
                 )}
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
           </ScrollView>
         </View>

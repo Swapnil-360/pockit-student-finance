@@ -528,7 +528,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         {/* Guest Mode Banner (Offline Local Cache) */}
         <View style={[styles.demoBanner, { backgroundColor: theme.surface, borderColor: theme.borderMedium, shadowColor: theme.shadowColor }]}>
           <View style={styles.demoHeader}>
-            <Ionicons name="sparkles-outline" size={18} color={theme.primary} />
+            <Ionicons name="flash-outline" size={18} color={theme.primary} />
             <Text style={[styles.demoTitle, { color: theme.primary }]}>{t.quickDemoBtn}</Text>
           </View>
           <Text style={[styles.demoSubtitle, { color: theme.textSecondary }]}>{t.quickDemoSub}</Text>
@@ -790,8 +790,8 @@ const styles = StyleSheet.create({
   dividerText: {
     fontSize: 11,
     paddingHorizontal: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
   segmentContainer: {
     flexDirection: 'row',

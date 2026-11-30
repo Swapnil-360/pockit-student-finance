@@ -78,9 +78,9 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#F47B4E',
-    letterSpacing: 0.8,
+    letterSpacing: 0.2,
   },
   stepTitle: {
     ...THEME.typography.h3,
@@ -99,16 +99,8 @@ const styles = StyleSheet.create({
   },
   segmentCompleted: {
     backgroundColor: '#10B981',
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.5,
-    shadowRadius: 3,
   },
   segmentCurrent: {
     backgroundColor: '#F47B4E',
-    shadowColor: '#F47B4E',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.8,
-    shadowRadius: 4,
   },
 });

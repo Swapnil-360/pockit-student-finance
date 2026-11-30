@@ -12,7 +12,6 @@ import {
   Switch,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -583,10 +582,16 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
               />
             </GlassCard>
 
-            {/* 🌟 Dynamic Real-Time Pocket Math Preview Glass Card */}
-            <LinearGradient
-              colors={isDark ? ['rgba(244, 123, 78, 0.15)', 'rgba(15, 23, 42, 0.65)'] : ['rgba(244, 123, 78, 0.1)', 'rgba(255, 255, 255, 0.9)']}
-              style={styles.mathPreviewCard}
+            {/* Dynamic Real-Time Pocket Math Preview Card */}
+            <View
+              style={[
+                styles.mathPreviewCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
+              ]}
             >
               <View style={styles.mathHeaderRow}>
                 <Ionicons name="calculator-outline" size={20} color="#F47B4E" />
@@ -667,7 +672,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     : `Safe Daily Spending Limit: ৳ ${dailySafeSpend} / day`}
                 </Text>
               </View>
-            </LinearGradient>
+            </View>
           </View>
         )}
 
@@ -825,15 +830,11 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             disabled={submitting}
             activeOpacity={0.85}
           >
-            <LinearGradient
-              colors={
-                step === 4
-                  ? ['#10B981', '#059669']
-                  : ['#F47B4E', '#E06A3B']
-              }
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.nextGradientBtn}
+            <View
+              style={[
+                styles.nextGradientBtn,
+                { backgroundColor: step === 4 ? '#10B981' : '#F47B4E' },
+              ]}
             >
               {submitting ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
@@ -850,7 +851,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   />
                 </View>
               )}
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
         </View>
       </View>
@@ -1112,11 +1113,6 @@ const styles = StyleSheet.create({
     flex: 2,
     borderRadius: 25,
     overflow: 'hidden',
-    shadowColor: '#F47B4E',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 4,
   },
   btnDisabled: {
     opacity: 0.5,

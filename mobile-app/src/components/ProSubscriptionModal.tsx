@@ -12,7 +12,6 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -168,19 +167,14 @@ export const ProSubscriptionModal: React.FC<ProSubscriptionModalProps> = ({
               onPress={onClose}
               activeOpacity={0.85}
             >
-              <LinearGradient
-                colors={['#F59E0B', '#D97706']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.verifyGradientBtn}
-              >
+              <View style={[styles.verifyGradientBtn, { backgroundColor: '#F47B4E' }]}>
                 <View style={styles.btnContentRow}>
-                  <Text style={styles.verifyBtnText}>
+                  <Text style={[styles.verifyBtnText, { color: '#FFFFFF' }]}>
                     {language === 'bn' ? 'ঠিক আছে' : 'Got It'}
                   </Text>
-                  <Ionicons name="checkmark-circle" size={16} color="#0D1117" style={{ marginLeft: 6 }} />
+                  <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" style={{ marginLeft: 6 }} />
                 </View>
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -377,11 +371,6 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     overflow: 'hidden',
     marginBottom: THEME.spacing.sm,
-    shadowColor: '#F59E0B',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 4,
   },
   verifyGradientBtn: {
     minHeight: 50,

@@ -215,7 +215,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
 
             {/* Mode Description Tag */}
             <View style={[styles.modeDescBox, { backgroundColor: isDark ? 'rgba(224, 122, 95, 0.08)' : '#FFF6F3', borderColor: isDark ? 'rgba(224, 122, 95, 0.2)' : '#FCDCD2' }]}>
-              <Ionicons name="sparkles-outline" size={14} color={theme.primaryAccent} style={{ marginTop: 1, marginRight: 6 }} />
+              <Ionicons name="information-circle-outline" size={14} color={theme.primaryAccent} style={{ marginTop: 1, marginRight: 6 }} />
               <Text style={[styles.modeDescText, { color: isDark ? '#FED7AA' : '#9A3412' }]}>
                 {planningMode === 'monthly_amount'
                   ? (language === 'bn'

@@ -15,7 +15,6 @@ import {
 import { useTheme } from '../constants/ThemeContext';
 import { TRANSLATIONS, Language } from '../constants/translations';
 import { addExpense, addIncome } from '../services/api';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -571,12 +570,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
               disabled={loading}
               activeOpacity={0.88}
             >
-              <LinearGradient
-                colors={isIncome ? ['#10B981', '#059669'] : ['#F47B4E', '#E06A3B']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.ctaGradient}
-              >
+              <View style={[styles.ctaGradient, { backgroundColor: isIncome ? '#10B981' : '#F47B4E' }]}>
                 {loading ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
@@ -593,7 +587,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                       : (language === 'bn' ? 'খরচ সংরক্ষণ করুন' : 'Save Expense')}
                   </Text>
                 )}
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
           </ScrollView>
         </View>

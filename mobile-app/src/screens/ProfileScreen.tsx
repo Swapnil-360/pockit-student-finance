@@ -1054,7 +1054,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <GlassCard style={styles.sectionCard}>
           <View style={styles.checkinHeaderRow}>
             <View style={[styles.mlBadge, { backgroundColor: isDark ? 'rgba(244, 123, 78, 0.16)' : 'rgba(244, 123, 78, 0.10)' }]}>
-              <Ionicons name="sparkles" size={11} color={theme.primary} />
+              <Ionicons name="analytics-outline" size={12} color={theme.primary} />
               <Text style={[styles.mlBadgeText, { color: theme.primary }]}>
                 {language === 'bn' ? 'এআই মডেল ক্যালিব্রেশন' : 'AI MODEL CALIBRATION'}
               </Text>
@@ -1258,7 +1258,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
                   <View style={styles.btnContentRow}>
-                    <Ionicons name="sparkles" size={14} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Ionicons name="checkmark-circle-outline" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
                     <Text style={styles.submitCheckinBtnText}>{t.submitCheckinBtn}</Text>
                     <Ionicons name="arrow-forward" size={14} color="#FFFFFF" style={{ marginLeft: 6 }} />
                   </View>

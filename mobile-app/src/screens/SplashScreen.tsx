@@ -166,10 +166,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ language, onFinish }
     >
       <StatusBar style="dark" />
 
-      {/* Subtle Warm Ambient Aura */}
-      <View style={styles.ambientGlowTop} pointerEvents="none" />
-      <View style={styles.ambientGlowBottom} pointerEvents="none" />
-
       {/* Center Brand Hero Lockup */}
       <Animated.View
         style={[
@@ -242,24 +238,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     position: 'relative',
     overflow: 'hidden',
-  },
-  ambientGlowTop: {
-    position: 'absolute',
-    top: -120,
-    right: -100,
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: 'rgba(244, 123, 78, 0.06)',
-  },
-  ambientGlowBottom: {
-    position: 'absolute',
-    bottom: -140,
-    left: -120,
-    width: 360,
-    height: 360,
-    borderRadius: 180,
-    backgroundColor: 'rgba(90, 130, 150, 0.05)',
   },
   centerSection: {
     flex: 1,
@@ -352,6 +330,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#94A3B8',
     fontWeight: '600',
-    letterSpacing: 1.5,
+    letterSpacing: 0.2,
   },
 });

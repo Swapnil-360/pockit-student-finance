@@ -855,7 +855,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <View style={styles.smartTipTextCol}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <Text style={styles.smartTipHeading}>Smart Tip</Text>
-              <Ionicons name="sparkles" size={12} color="#EA580C" />
+              <Ionicons name="bulb-outline" size={13} color="#EA580C" />
             </View>
             <Text style={[styles.smartTipBody, { color: isDark ? '#CBD5E1' : '#334155' }]}>
               {language === 'bn'

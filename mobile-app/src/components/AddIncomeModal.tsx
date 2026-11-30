@@ -15,7 +15,6 @@ import {
 import { useTheme } from '../constants/ThemeContext';
 import { TRANSLATIONS, Language } from '../constants/translations';
 import { addIncome } from '../services/api';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -377,12 +376,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
               disabled={loading}
               activeOpacity={0.88}
             >
-              <LinearGradient
-                colors={['#10B981', '#059669']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.ctaGradient}
-              >
+              <View style={[styles.ctaGradient, { backgroundColor: '#10B981' }]}>
                 {loading ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
@@ -397,7 +391,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
                     {language === 'bn' ? 'ওয়ালেটে যোগ করুন' : 'Add to Wallet'}
                   </Text>
                 )}
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
           </ScrollView>
         </View>

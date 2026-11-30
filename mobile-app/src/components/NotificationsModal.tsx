@@ -66,7 +66,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
     }
     if (t.includes('update') || t.includes('version') || t.includes('v2.')) {
       return {
-        icon: 'sparkles-outline' as const,
+        icon: 'cloud-download-outline' as const,
         color: '#38BDF8',
         bg: isDark ? 'rgba(56, 189, 248, 0.16)' : '#F0F9FF',
         tag: isBn ? 'আপডেট' : 'Update',
