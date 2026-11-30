@@ -1,17 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   Modal,
   StyleSheet,
   TouchableOpacity,
-  Platform,
+  TextInput,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../constants/ThemeContext';
 import { Language } from '../constants/translations';
+import { addExpense, addIncome } from '../services/api';
+import { parseMobileBankingSms } from '../utils/smsParser';
 
 interface QuickActionModalProps {
   visible: boolean;
@@ -19,6 +23,8 @@ interface QuickActionModalProps {
   onOpenIncome: () => void;
   onOpenExpense: () => void;
   language: Language;
+  userId?: string;
+  onTransactionSaved?: () => void;
 }
 
 export const QuickActionModal: React.FC<QuickActionModalProps> = ({
@@ -27,10 +33,60 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   onOpenIncome,
   onOpenExpense,
   language,
+  userId,
+  onTransactionSaved,
 }) => {
   const { isDark, theme } = useTheme();
   const insets = useSafeAreaInsets();
   const safeBottom = Math.max(insets.bottom, 16);
+  const [smsOpen, setSmsOpen] = useState(false);
+  const [smsText, setSmsText] = useState('');
+  const [overrideType, setOverrideType] = useState<'income' | 'expense' | null>(null);
+  const [savingSms, setSavingSms] = useState(false);
+
+  const parsedSms = smsText.trim().length > 4 ? parseMobileBankingSms(smsText) : null;
+  const detectedType: 'income' | 'expense' = overrideType || parsedSms?.type || 'expense';
+
+  const handleSaveParsedSms = async () => {
+    if (!userId || !parsedSms?.amount || parsedSms.amount <= 0) {
+      Alert.alert(
+        language === 'bn' ? 'সঠিক এসএমএস দিন' : 'Invalid SMS',
+        language === 'bn'
+          ? 'টাকার পরিমাণ শনাক্ত করা যায়নি। সম্পূর্ণ bKash/Nagad এসএমএস পেস্ট করুন।'
+          : 'Could not detect amount. Please paste the full bKash/Nagad SMS.'
+      );
+      return;
+    }
+    setSavingSms(true);
+    try {
+      if (detectedType === 'income') {
+        await addIncome({
+          user_id: userId,
+          amount: parsedSms.amount,
+          source: 'Other',
+          note: `${parsedSms.paymentMethod || 'MFS'}${parsedSms.note ? ` • ${parsedSms.note}` : ''}`,
+        });
+      } else {
+        await addExpense({
+          user_id: userId,
+          amount: parsedSms.amount,
+          category: 'Other',
+          payment_method: parsedSms.paymentMethod || 'bKash',
+          note: parsedSms.note || `${parsedSms.paymentMethod || 'MFS'} SMS`,
+        });
+      }
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      setSmsText('');
+      setOverrideType(null);
+      setSmsOpen(false);
+      onTransactionSaved?.();
+      onClose();
+    } catch (e: any) {
+      Alert.alert(language === 'bn' ? 'ত্রুটি' : 'Error', e?.message || 'Failed to save SMS transaction.');
+    } finally {
+      setSavingSms(false);
+    }
+  };
 
   const handleIncome = () => {
     try {
@@ -139,6 +195,134 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                 {language === 'bn' ? 'টিউশনি, ভাতা বা উপার্জিত অর্থ' : 'Allowance, tuition, freelance'}
               </Text>
             </TouchableOpacity>
+          </View>
+
+          {/* Paste bKash / Nagad SMS Auto-Detect (Income or Expense) */}
+          <View style={{ marginTop: 14 }}>
+            <TouchableOpacity
+              onPress={() => {
+                setSmsOpen((v) => !v);
+                setOverrideType(null);
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                paddingVertical: 10,
+                paddingHorizontal: 12,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: theme.border,
+                backgroundColor: theme.surfaceSubtle,
+              }}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="clipboard-outline" size={15} color={theme.primary} />
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.textPrimary }}>
+                {language === 'bn'
+                  ? 'bKash / Nagad এসএমএস পেস্ট (আয় বা খরচ অটো)'
+                  : 'Paste bKash / Nagad SMS (Auto Income/Expense)'}
+              </Text>
+            </TouchableOpacity>
+
+            {smsOpen && (
+              <View
+                style={{
+                  marginTop: 10,
+                  padding: 12,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  backgroundColor: theme.surfaceSubtle,
+                  gap: 10,
+                }}
+              >
+                <TextInput
+                  multiline
+                  numberOfLines={2}
+                  value={smsText}
+                  onChangeText={(txt) => {
+                    setSmsText(txt);
+                    setOverrideType(null);
+                  }}
+                  placeholder={
+                    language === 'bn'
+                      ? 'যেমন: You have received Tk 2,500.00 from... বা Payment Tk 450.00...'
+                      : 'e.g. You have received Tk 2,500.00... or Payment Tk 450.00...'
+                  }
+                  placeholderTextColor={theme.textMuted}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    backgroundColor: theme.surface,
+                    color: theme.textPrimary,
+                    borderRadius: 10,
+                    padding: 10,
+                    fontSize: 12,
+                    minHeight: 56,
+                    textAlignVertical: 'top',
+                  }}
+                />
+
+                {parsedSms && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <TouchableOpacity
+                      onPress={() => setOverrideType(detectedType === 'income' ? 'expense' : 'income')}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 10,
+                        backgroundColor:
+                          detectedType === 'income'
+                            ? isDark ? 'rgba(16,185,129,0.18)' : '#E6F9F0'
+                            : theme.terracottaSoft,
+                      }}
+                    >
+                      <Ionicons
+                        name={detectedType === 'income' ? 'arrow-down-outline' : 'arrow-up-outline'}
+                        size={14}
+                        color={detectedType === 'income' ? '#10B981' : theme.primary}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '700',
+                          color: detectedType === 'income' ? '#10B981' : theme.primary,
+                        }}
+                      >
+                        {detectedType === 'income' ? (language === 'bn' ? 'আয়' : 'Income') : (language === 'bn' ? 'খরচ' : 'Expense')}
+                        {parsedSms.amount ? ` • ৳${parsedSms.amount.toLocaleString()}` : ''}
+                        {parsedSms.paymentMethod ? ` (${parsedSms.paymentMethod})` : ''}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      disabled={savingSms || !parsedSms.amount}
+                      onPress={handleSaveParsedSms}
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        backgroundColor: detectedType === 'income' ? '#10B981' : theme.primary,
+                        opacity: !parsedSms.amount ? 0.5 : 1,
+                      }}
+                    >
+                      {savingSms ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' }}>
+                          {language === 'bn' ? 'সেভ করুন' : 'Save Now'}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            )}
           </View>
         </View>
       </View>

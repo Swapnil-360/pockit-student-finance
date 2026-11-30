@@ -773,6 +773,8 @@ function AppContent() {
         onOpenIncome={() => setIncomeModalVisible(true)}
         onOpenExpense={() => setLogModalVisible(true)}
         language={language}
+        userId={user.id}
+        onTransactionSaved={refreshData}
       />
 
       {/* Offline Queue Status Pill */}

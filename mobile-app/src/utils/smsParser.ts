@@ -19,8 +19,12 @@ export function parseMobileBankingSms(rawText: string): ParsedMfsSms {
 
   const isIncome =
     lower.includes('cash in') ||
+    lower.includes('cash-in') ||
     lower.includes('you have received') ||
     lower.includes('received tk') ||
+    lower.includes('received money') ||
+    lower.includes('money received') ||
+    lower.includes('credited') ||
     lower.includes('add money');
   const type: 'expense' | 'income' = isIncome ? 'income' : 'expense';
 
@@ -39,3 +43,4 @@ export function parseMobileBankingSms(rawText: string): ParsedMfsSms {
     note: trxNote,
   };
 }
+
