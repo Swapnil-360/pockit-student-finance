@@ -8,7 +8,9 @@ import {
   RefreshControl,
   ActivityIndicator,
   Alert,
+  TextInput,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +19,7 @@ import { TRANSLATIONS, Language } from '../constants/translations';
 import {
   fetchSavingsGoals,
   getCachedGoals,
+  fetchDashboard,
   toggleGoalPause,
   boostSavingsGoal,
   deleteSavingsGoal,
@@ -54,17 +57,38 @@ export const GoalsScreen: React.FC<GoalsScreenProps> = ({
   const [boostModalVisible, setBoostModalVisible] = useState(false);
   const [sweepModalVisible, setSweepModalVisible] = useState(false);
   const [selectedGoal, setSelectedGoal] = useState<SavingsGoal | null>(null);
+  const [categorySpend, setCategorySpend] = useState<Record<string, number>>({});
+  const [categoryCaps, setCategoryCaps] = useState<Record<string, number>>({
+    Food: 3500,
+    Transport: 1200,
+    Entertainment: 1000,
+    Bills: 800,
+  });
+  const [editingCapCat, setEditingCapCat] = useState<string | null>(null);
+  const [capInput, setCapInput] = useState('');
 
   const loadGoals = useCallback(async () => {
     try {
-      const cached = await getCachedGoals(userId);
+      const [cached, capsRaw] = await Promise.all([
+        getCachedGoals(userId),
+        AsyncStorage.getItem(`@pockit_category_caps_${userId}`).catch(() => null),
+      ]);
+      if (capsRaw) {
+        try { setCategoryCaps(JSON.parse(capsRaw)); } catch {}
+      }
       if (cached && cached.length > 0) {
         setGoals(cached);
         if (!selectedGoal) setSelectedGoal(cached[0]);
         setLoading(false);
       }
-      const data = await fetchSavingsGoals(userId);
+      const [data, dash] = await Promise.all([
+        fetchSavingsGoals(userId),
+        fetchDashboard(userId).catch(() => null),
+      ]);
       setGoals(data);
+      if (dash?.category_breakdown) {
+        setCategorySpend(dash.category_breakdown);
+      }
       if (data.length > 0 && !selectedGoal) {
         setSelectedGoal(data[0]);
       }
@@ -333,6 +357,98 @@ export const GoalsScreen: React.FC<GoalsScreenProps> = ({
             })}
           </View>
         )}
+
+        {/* Monthly Category Budget Caps */}
+        <View
+          style={{
+            marginTop: 14,
+            marginBottom: 14,
+            padding: 16,
+            borderRadius: 20,
+            borderWidth: 1,
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            gap: 12,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 15, fontWeight: '800', color: theme.textPrimary }}>
+              {language === 'bn' ? 'মাসিক ক্যাটাগরি বাজেট সীমা' : 'Monthly Category Caps'}
+            </Text>
+            <Text style={{ fontSize: 11, color: theme.textSecondary }}>
+              {language === 'bn' ? 'সীমা বদলাতে ট্যাপ করুন' : 'Tap any cap to edit'}
+            </Text>
+          </View>
+          {[
+            { key: 'Food', en: 'Food & Meals', bn: 'খাবার ও নাস্তা' },
+            { key: 'Transport', en: 'Transport', bn: 'যাতায়াত' },
+            { key: 'Entertainment', en: 'Hangout & Shopping', bn: 'আড্ডা ও শপিং' },
+            { key: 'Bills', en: 'Recharge / Net', bn: 'রিচার্জ ও নেট' },
+          ].map((cat) => {
+            const spent = Math.round(categorySpend[cat.key] || 0);
+            const cap = Math.max(100, categoryCaps[cat.key] || 1000);
+            const pct = Math.min(100, Math.round((spent / cap) * 100));
+            const barColor = pct >= 100 ? '#F47B4E' : pct >= 80 ? '#F59E0B' : '#10B981';
+            const isEditing = editingCapCat === cat.key;
+            return (
+              <View key={cat.key} style={{ gap: 5 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.textPrimary }}>
+                    {language === 'bn' ? cat.bn : cat.en}
+                  </Text>
+                  {isEditing ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <TextInput
+                        value={capInput}
+                        onChangeText={setCapInput}
+                        keyboardType="numeric"
+                        style={{
+                          width: 72,
+                          borderWidth: 1,
+                          borderColor: theme.primary,
+                          borderRadius: 8,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          fontSize: 12,
+                          color: theme.textPrimary,
+                          textAlign: 'right',
+                        }}
+                      />
+                      <TouchableOpacity
+                        onPress={async () => {
+                          const v = parseInt(capInput, 10);
+                          if (!isNaN(v) && v >= 100) {
+                            const next = { ...categoryCaps, [cat.key]: v };
+                            setCategoryCaps(next);
+                            await AsyncStorage.setItem(`@pockit_category_caps_${userId}`, JSON.stringify(next)).catch(() => {});
+                          }
+                          setEditingCapCat(null);
+                        }}
+                        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: theme.primary }}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>Save</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setEditingCapCat(cat.key);
+                        setCapInput(String(cap));
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: barColor }}>
+                        ৳{spent.toLocaleString()} / ৳{cap.toLocaleString()} ({pct}%)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.surfaceSubtle, overflow: 'hidden' }}>
+                  <View style={{ height: '100%', width: `${pct}%`, borderRadius: 3, backgroundColor: barColor }} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
 
         {/* Educational Student Note */}
         <View style={[styles.tipCard, { backgroundColor: isDark ? 'rgba(83, 122, 150, 0.18)' : '#EAF2F8' }]}>

@@ -514,6 +514,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </View>
                 );
               })()}
+
+              {/* Live Month-End Runway Forecast */}
+              {(() => {
+                const pool = dashboard.spendable_variable_pool !== undefined ? dashboard.spendable_variable_pool : dashboard.remaining_balance;
+                const daysLeft = Math.max(1, dashboard.days_remaining || 1);
+                const trend = (dashboard.daily_trend || []).filter((d) => Number(d.amount || 0) > 0);
+                if (pool <= 0 || trend.length === 0) return null;
+                const avgPace = trend.reduce((s, d) => s + Number(d.amount || 0), 0) / trend.length;
+                if (avgPace <= 0) return null;
+                const projectedSurplus = Math.round(pool - avgPace * daysLeft);
+                if (projectedSurplus >= 0) {
+                  return (
+                    <Text style={{ fontSize: 10.5, fontWeight: '600', color: '#10B981', marginTop: 6 }} numberOfLines={2}>
+                      {language === 'bn'
+                        ? `বর্তমান গতিতে মাস শেষে ~৳${projectedSurplus.toLocaleString()} উদ্বৃত্ত থাকবে`
+                        : `At this pace: ~৳${projectedSurplus.toLocaleString()} surplus by month-end`}
+                    </Text>
+                  );
+                }
+                const daysUntilEmpty = Math.max(1, Math.floor(pool / avgPace));
+                const daysEarly = Math.max(1, daysLeft - daysUntilEmpty);
+                return (
+                  <Text style={{ fontSize: 10.5, fontWeight: '600', color: '#F59E0B', marginTop: 6 }} numberOfLines={2}>
+                    {language === 'bn'
+                      ? `সতর্কতা: এই গতিতে ${daysEarly} দিন আগেই টাকা শেষ হতে পারে`
+                      : `Runs out ~${daysEarly}d early at ৳${Math.round(avgPace)}/d pace`}
+                  </Text>
+                );
+              })()}
             </View>
 
             {/* Vertical Line Divider */}

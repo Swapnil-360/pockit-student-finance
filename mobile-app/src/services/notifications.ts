@@ -242,3 +242,96 @@ export async function sendHighRiskAlertNotification(
     console.warn('Failed to send high risk alert:', error);
   }
 }
+
+export interface PaymentReminderItem {
+  id: string;
+  title: string;
+  amount: number;
+  category: string;
+  dueDate: string; // YYYY-MM-DD
+  frequency: 'once' | 'monthly';
+  remindDaysBefore: 0 | 1 | 2 | 3;
+}
+
+const getPaymentRemindersKey = (userId: string) => `@pockit_payment_reminders_${userId}`;
+
+export async function getPaymentReminders(userId: string): Promise<PaymentReminderItem[]> {
+  try {
+    const raw = await AsyncStorage.getItem(getPaymentRemindersKey(userId));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function savePaymentReminders(userId: string, items: PaymentReminderItem[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(getPaymentRemindersKey(userId), JSON.stringify(items));
+  } catch {}
+}
+
+export async function cancelPaymentReminderNotification(reminderId: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of scheduled) {
+      if (item.content?.data?.type === 'payment_reminder' && item.content?.data?.reminderId === reminderId) {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+  } catch {}
+}
+
+export async function schedulePaymentReminderNotification(
+  reminder: PaymentReminderItem,
+  language: 'en' | 'bn' = 'en'
+): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    const granted = await requestNotificationPermissions();
+    if (!granted) return false;
+    await cancelPaymentReminderNotification(reminder.id);
+
+    const due = new Date(`${reminder.dueDate}T09:00:00`);
+    if (isNaN(due.getTime())) return false;
+    const notifyAt = new Date(due.getTime() - reminder.remindDaysBefore * 86400000);
+    if (notifyAt.getTime() <= Date.now()) {
+      // If reminder window already started for today, trigger in 5 seconds if due is today or future
+      if (due.getTime() + 86400000 > Date.now()) {
+        notifyAt.setTime(Date.now() + 5000);
+      } else {
+        return false;
+      }
+    }
+
+    const leadTextEn =
+      reminder.remindDaysBefore === 0
+        ? 'due today'
+        : `due in ${reminder.remindDaysBefore} day${reminder.remindDaysBefore > 1 ? 's' : ''}`;
+    const leadTextBn =
+      reminder.remindDaysBefore === 0 ? 'আজই পরিশোধের দিন' : `${reminder.remindDaysBefore} দিন পর পরিশোধের দিন`;
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: language === 'bn' ? `পেমেন্ট রিমাইন্ডার: ${reminder.title}` : `Payment Reminder: ${reminder.title}`,
+        body:
+          language === 'bn'
+            ? `৳${reminder.amount.toLocaleString()} (${reminder.category}) — ${leadTextBn} (${reminder.dueDate})।`
+            : `৳${reminder.amount.toLocaleString()} (${reminder.category}) is ${leadTextEn} (${reminder.dueDate}).`,
+        sound: true,
+        priority: Notifications.AndroidNotificationPriority.HIGH,
+        data: { type: 'payment_reminder', reminderId: reminder.id },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: notifyAt,
+        ...(Platform.OS === 'android' ? { channelId: 'daily-reminders' } : {}),
+      } as Notifications.DateTriggerInput,
+    });
+    return true;
+  } catch (e) {
+    console.warn('Failed to schedule payment reminder:', e);
+    return false;
+  }
+}

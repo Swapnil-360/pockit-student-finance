@@ -25,6 +25,7 @@ import { TRANSLATIONS, Language } from '../constants/translations';
 import { GlassCard } from '../components/GlassCard';
 import { FeatureWalkthroughModal } from '../components/FeatureWalkthroughModal';
 import { MonthlyReportModal } from '../components/MonthlyReportModal';
+import { PaymentRemindersModal } from '../components/PaymentRemindersModal';
 import {
   getStudentProfile,
   updateUserProfile,
@@ -125,6 +126,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [reminderHour, setReminderHour] = useState(21);
   const [reminderMinute, setReminderMinute] = useState(30);
   const [reminderModalVisible, setReminderModalVisible] = useState(false);
+  const [paymentRemindersVisible, setPaymentRemindersVisible] = useState(false);
   const [walkthroughVisible, setWalkthroughVisible] = useState(false);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -912,6 +914,31 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <View style={styles.customSwitchThumb} />
             </TouchableOpacity>
           </View>
+
+          <View style={[styles.prefDivider, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : theme.borderSubtle }]} />
+
+          {/* Row 3.5: Custom Payment, Bill & Give-Money Reminders */}
+          <TouchableOpacity
+            style={styles.preferenceRow}
+            onPress={() => {
+              try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
+              setPaymentRemindersVisible(true);
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.prefIconBox, { backgroundColor: theme.terracottaSoft }]}>
+              <Ionicons name="alarm-outline" size={16} color={theme.primary} />
+            </View>
+            <View style={styles.prefTextCol}>
+              <Text style={[styles.prefTitle, { color: theme.textPrimary }]}>
+                {language === 'bn' ? 'বিল ও পেমেন্ট রিমাইন্ডার' : 'Payment & Bill Reminders'}
+              </Text>
+              <Text style={[styles.prefSub, { color: theme.textSecondary }]}>
+                {language === 'bn' ? 'যেকোনো বিল বা টাকা দেওয়ার ১–৩ দিন আগে অ্যালার্ট' : 'Custom alerts 0–3 days before any bill or payout'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+          </TouchableOpacity>
 
           <View style={[styles.prefDivider, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : theme.borderSubtle }]} />
 
@@ -2464,6 +2491,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
         </View>
       </Modal>
+
+      {/* CUSTOM PAYMENT, BILL & GIVE-MONEY REMINDERS MODAL */}
+      <PaymentRemindersModal
+        visible={paymentRemindersVisible}
+        userId={user.id}
+        language={language}
+        onClose={() => setPaymentRemindersVisible(false)}
+        onLoggedExpense={() => loadProfile()}
+      />
 
       {/* CHECK FOR UPDATES MODAL */}
       <Modal

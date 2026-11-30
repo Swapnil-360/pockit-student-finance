@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../constants/ThemeContext';
 import { TRANSLATIONS, Language } from '../constants/translations';
-import { addExpense } from '../services/api';
+import { addExpense, createPeerDebt } from '../services/api';
 import { parseMobileBankingSms } from '../utils/smsParser';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -67,6 +67,9 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
   const [note, setNote] = useState('');
   const [smsOpen, setSmsOpen] = useState(false);
   const [smsText, setSmsText] = useState('');
+  const [splitEnabled, setSplitEnabled] = useState(false);
+  const [splitCount, setSplitCount] = useState(2);
+  const [splitFriendName, setSplitFriendName] = useState('');
   const [loading, setLoading] = useState(false);
   const insets = useSafeAreaInsets();
   const safeBottom = Math.max(insets.bottom, 16);
@@ -94,19 +97,39 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
 
     setLoading(true);
     try {
+      const myShare = splitEnabled && splitCount > 1 ? Math.round((num / splitCount) * 10) / 10 : num;
+      const lentShare = splitEnabled && splitCount > 1 ? Math.round((num - myShare) * 10) / 10 : 0;
+      const baseNote = note.trim();
+      const expenseNote = splitEnabled && splitCount > 1
+        ? `${baseNote ? `${baseNote} ` : ''}(Split ${splitCount} ways • Total ৳${num})`
+        : baseNote || undefined;
+
       await addExpense({
         user_id: userId,
-        amount: num,
+        amount: myShare,
         category,
         payment_method: paymentMethod,
-        note: note.trim() || undefined,
+        note: expenseNote,
       });
+
+      if (lentShare > 0) {
+        await createPeerDebt({
+          user_id: userId,
+          type: 'owed_to_me',
+          person_name: splitFriendName.trim() || (language === 'bn' ? 'বন্ধুরা' : 'Friends'),
+          amount: lentShare,
+          note: baseNote ? `Split: ${baseNote}` : `Split bill (${splitCount} ways)`,
+        }).catch(() => {});
+      }
 
       // Reset form
       setAmount('');
       setNote('');
       setCategory('Food');
       setPaymentMethod('Cash');
+      setSplitEnabled(false);
+      setSplitCount(2);
+      setSplitFriendName('');
       try {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } catch {}
@@ -494,6 +517,95 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
               onChangeText={setNote}
               maxLength={80}
             />
+
+            {/* 4.5. 1-Tap Friend Bill Split */}
+            <View
+              style={{
+                marginTop: 10,
+                marginBottom: 14,
+                padding: 12,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: splitEnabled ? theme.primary : theme.border,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC',
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => {
+                  try { Haptics.selectionAsync(); } catch {}
+                  setSplitEnabled((v) => !v);
+                }}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                activeOpacity={0.75}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Ionicons name="people-outline" size={16} color={splitEnabled ? theme.primary : theme.textSecondary} />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>
+                    {language === 'bn' ? 'বন্ধুদের সাথে বিল ভাগ করুন' : 'Split Bill with Friends'}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={splitEnabled ? 'checkbox' : 'square-outline'}
+                  size={20}
+                  color={splitEnabled ? theme.primary : theme.textMuted}
+                />
+              </TouchableOpacity>
+
+              {splitEnabled && (
+                <View style={{ marginTop: 10, gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: 12, color: theme.textSecondary, fontWeight: '600' }}>
+                      {language === 'bn' ? 'মোট জন:' : 'Split among:'}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      {[2, 3, 4, 5].map((n) => (
+                        <TouchableOpacity
+                          key={n}
+                          onPress={() => setSplitCount(n)}
+                          style={{
+                            width: 30,
+                            height: 28,
+                            borderRadius: 8,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: splitCount === n ? theme.primary : theme.surface,
+                            borderWidth: 1,
+                            borderColor: splitCount === n ? theme.primary : theme.border,
+                          }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: splitCount === n ? '#FFFFFF' : theme.textPrimary }}>
+                            {n}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                  <TextInput
+                    style={{
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      backgroundColor: theme.surface,
+                      color: theme.textPrimary,
+                      borderRadius: 10,
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      fontSize: 12.5,
+                    }}
+                    placeholder={language === 'bn' ? 'বন্ধুর নাম (যেমন: রাফি ও তানভীর)' : 'Friend name(s) (e.g. Rafi)'}
+                    placeholderTextColor={theme.textMuted}
+                    value={splitFriendName}
+                    onChangeText={setSplitFriendName}
+                  />
+                  {parseFloat(amount || '0') > 0 && (
+                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#10B981' }}>
+                      {language === 'bn'
+                        ? `আপনার অংশ: ৳${Math.round((parseFloat(amount) / splitCount) * 10) / 10} • পাওনা হিসেবে যোগ হবে: ৳${Math.round((parseFloat(amount) - parseFloat(amount) / splitCount) * 10) / 10}`
+                        : `Your share: ৳${Math.round((parseFloat(amount) / splitCount) * 10) / 10} • Auto-added to Lend: ৳${Math.round((parseFloat(amount) - parseFloat(amount) / splitCount) * 10) / 10}`}
+                    </Text>
+                  )}
+                </View>
+              )}
+            </View>
 
             {/* 5. Modern Full-Width Pill CTA Button */}
             <TouchableOpacity
