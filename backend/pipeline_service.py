@@ -111,11 +111,20 @@ class HybridPipelineService:
         baseline_allowance = float(profile.get("monthly_allowance_fixed", 10000.0))
 
         incomes = db.get_incomes(user_id, month_str)
+        is_rolled_over_month = db.has_month_rollover(user_id, month_str)
+        real_incomes = [inc for inc in incomes if "carryover" not in str(inc.get("note", "")).lower()]
+        awaiting_new_month_income = bool(is_rolled_over_month and len(real_incomes) == 0)
+
         family_income = sum(float(inc.get("amount", 0.0)) for inc in incomes if inc.get("source") == "Family")
         extra_income = sum(float(inc.get("amount", 0.0)) for inc in incomes if inc.get("source") != "Family")
 
-        base_funds = max(baseline_allowance, family_income)
-        monthly_allowance = round(base_funds + extra_income, 1)
+        if awaiting_new_month_income:
+            monthly_allowance = round(sum(float(inc.get("amount", 0.0)) for inc in incomes), 1)
+        elif is_rolled_over_month and family_income > 0:
+            monthly_allowance = round(family_income + extra_income, 1)
+        else:
+            base_funds = max(baseline_allowance, family_income)
+            monthly_allowance = round(base_funds + extra_income, 1)
         
         # --- THREE-BUCKET FINANCIAL ARCHITECTURE ---
         # Bucket 1: Fixed Essential Obligations (Rent + Mess Meal Advance + Academic Tuition Allocation)
@@ -135,15 +144,16 @@ class HybridPipelineService:
         fixed_academic_baseline = float(profile.get("academic_fee_fixed", 0.0))
         fixed_baseline_total = fixed_rent_baseline + fixed_mess_baseline + fixed_academic_baseline
 
-        # Partial Obligation Protection:
-        # Any unspent portion of the baseline fixed living costs remains protected and ring-fenced!
-        # If the student paid more than baseline (e.g. rent increase), the actual higher spend is reserved.
-        unpaid_fixed_obligations = max(0.0, fixed_baseline_total - fixed_obligations_spent)
-        total_fixed_reserved = fixed_obligations_spent + unpaid_fixed_obligations
-        fixed_obligations = total_fixed_reserved
-
-        # Bucket 2: Monthly Target Savings (Ring-fenced when target_savings > 0)
-        target_savings = float(profile.get("target_savings", 0.0))
+        # While awaiting new-month income after rollover, don't pre-lock Rent/Mess/Savings until money arrives
+        if awaiting_new_month_income:
+            total_fixed_reserved = fixed_obligations_spent
+            fixed_obligations = total_fixed_reserved
+            target_savings = 0.0
+        else:
+            unpaid_fixed_obligations = max(0.0, fixed_baseline_total - fixed_obligations_spent)
+            total_fixed_reserved = fixed_obligations_spent + unpaid_fixed_obligations
+            fixed_obligations = total_fixed_reserved
+            target_savings = float(profile.get("target_savings", 0.0))
 
         # Bucket 3: Variable Daily Pocket (Food, Transport, Personal Care, Snacks, etc.)
         variable_spent = sum(amt for cat, amt in categories.items() if cat not in ("Rent", "Mess Meal Advance", "Academic"))
@@ -391,10 +401,18 @@ class HybridPipelineService:
             elif daily_safe >= 120.0:
                 hybrid_prob = min(0.58, hybrid_prob)
 
+        if awaiting_new_month_income and spendable_variable_pool >= 0:
+            hybrid_prob = min(0.15, hybrid_prob)
+
         risk_pct = round(min(98.0, max(5.0, hybrid_prob * 100)), 1)
 
         # 6. Risk Tiering & Bilingual Warnings
-        if risk_pct >= 70.0:
+        if awaiting_new_month_income and spendable_variable_pool >= 0:
+            tier = "LOW RISK"
+            tier_bn = "কম ঝুঁকি"
+            warn_en = "Waiting for this month's income from family or work. Add your funds when received to activate full Three-Bucket pacing."
+            warn_bn = "পরিবার বা কাজের টাকা পেলে এই মাসের আয় যোগ করুন — তারপর সম্পূর্ণ বাজেট ও ঝুঁকি হিসাব সক্রিয় হবে।"
+        elif risk_pct >= 70.0:
             tier = "HIGH RISK"
             tier_bn = "উচ্চ ঝুঁকি"
             warn_en = "Critical Warning: Projected to run out of money before month-end. Cut non-essential spending immediately and adhere strictly to your daily limit."
@@ -526,6 +544,7 @@ class HybridPipelineService:
             "recalibration_note_en": recalibration_note_en,
             "recalibration_note_bn": recalibration_note_bn,
             "enable_mess_meals": enable_mess,
+            "awaiting_new_month_income": awaiting_new_month_income,
             # Pass through raw survey row representation for retraining format
             "survey_row": row_dict
         }

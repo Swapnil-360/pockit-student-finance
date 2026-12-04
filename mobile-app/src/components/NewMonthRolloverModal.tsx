@@ -127,7 +127,7 @@ export const NewMonthRolloverModal: React.FC<NewMonthRolloverModalProps> = ({
               </View>
               <View style={styles.statRow}>
                 <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
-                  {language === 'bn' ? 'গত মাসের মোট খরচ' : 'Last Month Spent'}
+                  {language === 'bn' ? 'গত মাসের মোট খরচ (ভাড়া ও মিল সহ)' : 'Last Month Spent (incl. Fixed)'}
                 </Text>
                 <Text style={[styles.statVal, { color: theme.primary }]}>
                   ৳{status.prev_total_spent.toLocaleString()}
@@ -142,6 +142,11 @@ export const NewMonthRolloverModal: React.FC<NewMonthRolloverModalProps> = ({
                   ৳{status.unspent_carryover.toLocaleString()}
                 </Text>
               </View>
+              <Text style={{ fontSize: 11, color: theme.textSecondary, marginTop: 4, lineHeight: 15 }}>
+                {language === 'bn'
+                  ? 'নতুন মাসে পরিবার বা কাজের টাকা যোগ না করা পর্যন্ত ভাড়া ও মিল ৳০ দেখাবে — শুধু ক্যারিওভার/৳০ ব্যালেন্স থাকবে।'
+                  : 'New month stays at ৳0 (or Carryover) with Rent & Mess uncharged until you add this month’s income from family or work.'}
+              </Text>
             </View>
 
             {/* Open Debts Notice */}
@@ -361,3 +366,4 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 });
+

@@ -398,6 +398,7 @@ export interface DashboardData {
   on_track_streak?: number;
   streak_summary?: StreakSummary;
   enable_mess_meals?: boolean;
+  awaiting_new_month_income?: boolean;
 }
 
 export interface AiCoachData {

@@ -2142,7 +2142,17 @@ class Database:
         family_inc = sum(float(i.get("amount", 0.0)) for i in prev_incomes if i.get("source") == "Family")
         extra_inc = sum(float(i.get("amount", 0.0)) for i in prev_incomes if i.get("source") != "Family")
         prev_total_funds = round(max(baseline_allowance, family_inc) + extra_inc, 1)
-        unspent_carryover = max(0.0, round(prev_total_funds - prev_spent, 1))
+
+        prev_cats = dict(prev_agg.get("categories", {}))
+        fixed_spent = prev_cats.get("Rent", 0.0) + prev_cats.get("Mess Meal Advance", 0.0) + prev_cats.get("Academic", 0.0)
+        enable_mess = profile.get("enable_mess_meals")
+        enable_mess = (profile.get("where_you_live") == "Mess-hostel") if enable_mess is None else bool(enable_mess)
+        fixed_academic = float(profile.get("academic_fee_fixed", 0.0) or 0.0)
+        fixed_baseline_total = baseline_rent + (baseline_mess if enable_mess else 0.0) + fixed_academic
+        total_fixed_reserved = fixed_spent + max(0.0, fixed_baseline_total - fixed_spent)
+        variable_spent = sum(amt for cat, amt in prev_cats.items() if cat not in ("Rent", "Mess Meal Advance", "Academic"))
+        effective_prev_spent = round(total_fixed_reserved + variable_spent, 1)
+        unspent_carryover = max(0.0, round(prev_total_funds - effective_prev_spent, 1))
 
         if not already_archived:
             try:
@@ -2150,10 +2160,15 @@ class Database:
                     user_id=user_id,
                     month=prev_month,
                     total_income=prev_total_funds,
-                    total_spent=prev_spent,
+                    total_spent=effective_prev_spent,
                     ending_balance=unspent_carryover,
                     final_risk_score=0.0,
-                    summary_data={"auto_archived": True, "prev_month": prev_month},
+                    summary_data={
+                        "auto_archived": True,
+                        "prev_month": prev_month,
+                        "fixed_reserved": total_fixed_reserved,
+                        "variable_spent": variable_spent,
+                    },
                 )
             except Exception:
                 pass
@@ -2163,7 +2178,7 @@ class Database:
             "current_month": current_month,
             "prev_month": prev_month,
             "prev_total_funds": prev_total_funds,
-            "prev_total_spent": round(prev_spent, 1),
+            "prev_total_spent": effective_prev_spent,
             "unspent_carryover": unspent_carryover,
             "open_debts_count": open_debts_count,
             "open_debts_total": open_debts_total,
@@ -2171,6 +2186,30 @@ class Database:
             "baseline_rent": baseline_rent,
             "baseline_mess": baseline_mess,
         }
+
+    def has_month_rollover(self, user_id: str, month: str) -> bool:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT 1 FROM month_rollovers WHERE user_id = ? AND month = ?",
+                (user_id, month),
+            )
+            if cursor.fetchone() is not None:
+                return True
+        if self.supabase:
+            try:
+                sb_rollover = self._get_global_doc(f"__rollover_{user_id}_{month}__")
+                if sb_rollover and sb_rollover.get("action"):
+                    with self._get_connection() as conn:
+                        conn.execute(
+                            "INSERT OR REPLACE INTO month_rollovers (user_id, month, action, carry_over_amount) VALUES (?, ?, ?, ?)",
+                            (user_id, month, str(sb_rollover.get("action")), float(sb_rollover.get("carry_over_amount", 0.0))),
+                        )
+                        conn.commit()
+                    return True
+            except Exception:
+                pass
+        return False
 
     def mark_month_rollover_done(
         self,

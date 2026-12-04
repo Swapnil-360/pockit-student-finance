@@ -480,37 +480,49 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </Text>
               </View>
 
-              {/* On-Track Pill Badge */}
+              {/* On-Track / Risk-Aligned Pill Badge */}
               {(() => {
-                const isOver = (dashboard.spendable_variable_pool !== undefined ? dashboard.spendable_variable_pool : dashboard.remaining_balance) <= 0;
+                const pool = dashboard.spendable_variable_pool !== undefined ? dashboard.spendable_variable_pool : dashboard.remaining_balance;
+                const riskPct = current_risk?.risk_score_pct ?? 0;
+                const dailySafe = dashboard.daily_safe_to_spend ?? 0;
+                const awaitingIncome = Boolean(dashboard.awaiting_new_month_income);
+
+                let bg = isDark ? 'rgba(16, 185, 129, 0.18)' : '#ECFDF5';
+                let border = '#A7F3D0';
+                let color = '#059669';
+                let icon: any = 'checkmark';
+                let label = language === 'bn' ? 'আপনি ট্র্যাকে আছেন!' : "You're on track!";
+
+                if (awaitingIncome) {
+                  bg = theme.slateBlueTint;
+                  border = theme.border;
+                  color = theme.slateBlue;
+                  icon = 'time-outline';
+                  label = language === 'bn' ? 'নতুন মাসের আয়ের অপেক্ষায়' : 'Awaiting new-month income';
+                } else if (pool <= 0) {
+                  bg = isDark ? 'rgba(239, 68, 68, 0.2)' : '#FEF2F2';
+                  border = '#FECACA';
+                  color = '#EF4444';
+                  icon = 'alert-circle';
+                  label = language === 'bn' ? 'সীমার বেশি খরচ হচ্ছে' : 'Over daily pace';
+                } else if (riskPct >= 70 || dailySafe < 100) {
+                  bg = isDark ? 'rgba(244, 123, 78, 0.2)' : '#FFF7ED';
+                  border = '#FED7AA';
+                  color = '#EA580C';
+                  icon = 'warning-outline';
+                  label = language === 'bn' ? 'বাজেট চাপে — খরচ কমান' : 'Tight budget — slow down';
+                } else if (riskPct >= 40) {
+                  bg = isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7';
+                  border = '#FDE68A';
+                  color = '#D97706';
+                  icon = 'alert-circle-outline';
+                  label = language === 'bn' ? 'খরচের গতি নজরে রাখুন' : 'Watch your pace';
+                }
+
                 return (
-                  <View
-                    style={[
-                      styles.onTrackPill,
-                      {
-                        backgroundColor: isOver
-                          ? (isDark ? 'rgba(239, 68, 68, 0.2)' : '#FEF2F2')
-                          : (isDark ? 'rgba(16, 185, 129, 0.18)' : '#ECFDF5'),
-                        borderColor: isOver ? '#FECACA' : '#A7F3D0',
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={isOver ? 'alert-circle' : 'checkmark'}
-                      size={12}
-                      color={isOver ? '#EF4444' : '#10B981'}
-                      style={{ marginRight: 4 }}
-                    />
-                    <Text
-                      style={[
-                        styles.onTrackPillText,
-                        { color: isOver ? '#EF4444' : '#059669' },
-                      ]}
-                    >
-                      {isOver
-                        ? (language === 'bn' ? 'সীমার বেশি খরচ হচ্ছে' : 'Over daily pace')
-                        : (language === 'bn' ? "আপনি ট্র্যাকে আছেন!" : "You're on track!")}
-                    </Text>
+                  <View style={[styles.onTrackPill, { backgroundColor: bg, borderColor: border }]}>
+                    <Ionicons name={icon} size={12} color={color} style={{ marginRight: 4 }} />
+                    <Text style={[styles.onTrackPillText, { color }]}>{label}</Text>
                   </View>
                 );
               })()}
@@ -519,8 +531,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {(() => {
                 const pool = dashboard.spendable_variable_pool !== undefined ? dashboard.spendable_variable_pool : dashboard.remaining_balance;
                 const daysLeft = Math.max(1, dashboard.days_remaining || 1);
+                const riskPct = current_risk?.risk_score_pct ?? 0;
+                const dailySafe = Math.round(dashboard.daily_safe_to_spend || 0);
+
+                if (dashboard.awaiting_new_month_income) {
+                  return (
+                    <Text style={{ fontSize: 10.5, fontWeight: '600', color: theme.textSecondary, marginTop: 6 }} numberOfLines={2}>
+                      {language === 'bn'
+                        ? 'পরিবার বা কাজের টাকা পেলে আয় যোগ করুন'
+                        : 'Add income from family or work when received'}
+                    </Text>
+                  );
+                }
+
+                if (pool <= 0) return null;
+
+                if (riskPct >= 70 || dailySafe < 100) {
+                  return (
+                    <Text style={{ fontSize: 10.5, fontWeight: '600', color: '#EA580C', marginTop: 6 }} numberOfLines={2}>
+                      {language === 'bn'
+                        ? `বাকি ${daysLeft} দিন চলতে প্রতিদিন ≤ ৳${dailySafe} খরচ করুন`
+                        : `Keep daily spend ≤ ৳${dailySafe} to last ${daysLeft}d`}
+                    </Text>
+                  );
+                }
+
                 const trend = (dashboard.daily_trend || []).filter((d) => Number(d.amount || 0) > 0);
-                if (pool <= 0 || trend.length === 0) return null;
+                if (trend.length === 0) return null;
                 const avgPace = trend.reduce((s, d) => s + Number(d.amount || 0), 0) / trend.length;
                 if (avgPace <= 0) return null;
                 const projectedSurplus = Math.round(pool - avgPace * daysLeft);
