@@ -38,6 +38,7 @@ import {
   fetchStreak,
   fetchStreakLeaderboard,
   submitAppFeedback,
+  fetchDashboard,
   UserData,
 } from '../services/api';
 import {
@@ -133,6 +134,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [updateResult, setUpdateResult] = useState<AppUpdateInfo | null>(null);
   const [otaAvailable, setOtaAvailable] = useState(false);
   const [applyingOta, setApplyingOta] = useState(false);
+  const [awaitingIncome, setAwaitingIncome] = useState(false);
+  const [liveMonthlyFunds, setLiveMonthlyFunds] = useState<number | null>(null);
 
   // Account Management State
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -155,6 +158,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     loadProfile();
     loadSubscription();
     loadStreakStats();
+    fetchDashboard(user.id)
+      .then((d) => {
+        setAwaitingIncome(Boolean(d?.awaiting_new_month_income));
+        setLiveMonthlyFunds(typeof d?.monthly_allowance === 'number' ? d.monthly_allowance : null);
+      })
+      .catch(() => {});
     getDailyReminderSettings().then(async (s) => {
       setReminderHour(s.hour);
       setReminderMinute(s.minute);
@@ -698,11 +707,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
             <View style={{ flex: 1, minWidth: '45%', backgroundColor: theme.surfaceSubtle, padding: 10, borderRadius: 12 }}>
               <Text style={{ fontSize: 11, color: theme.textSecondary }} numberOfLines={1}>
-                {language === 'bn' ? 'মোট প্রাপ্ত অর্থ' : 'Total Monthly Funds'}
+                {awaitingIncome
+                  ? (language === 'bn' ? 'এই মাসের প্রাপ্ত অর্থ' : 'This Month Funds')
+                  : (language === 'bn' ? 'মোট প্রাপ্ত অর্থ' : 'Total Monthly Funds')}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#10B981', marginTop: 2 }}>
-                ৳ {(profile?.monthly_allowance_fixed ?? 10000).toLocaleString()}
+                ৳ {Math.round(awaitingIncome ? (liveMonthlyFunds ?? 0) : (profile?.monthly_allowance_fixed ?? 10000)).toLocaleString()}
               </Text>
+              {awaitingIncome && (
+                <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 2 }}>
+                  {language === 'bn' ? `টেমপ্লেট: ৳${(profile?.monthly_allowance_fixed ?? 0).toLocaleString()}` : `Template: ৳${(profile?.monthly_allowance_fixed ?? 0).toLocaleString()}`}
+                </Text>
+              )}
             </View>
 
             <View style={{ flex: 1, minWidth: '45%', backgroundColor: theme.surfaceSubtle, padding: 10, borderRadius: 12 }}>
@@ -710,8 +726,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 {language === 'bn' ? 'সিট / মেস ভাড়া' : 'Fixed Rent'}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#F43F5E', marginTop: 2 }}>
-                ৳ {(profile?.monthly_rent_fixed ?? 0).toLocaleString()}
+                ৳ {(awaitingIncome ? 0 : (profile?.monthly_rent_fixed ?? 0)).toLocaleString()}
               </Text>
+              {awaitingIncome && (profile?.monthly_rent_fixed ?? 0) > 0 && (
+                <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 2 }}>
+                  {language === 'bn' ? `টেমপ্লেট: ৳${(profile?.monthly_rent_fixed ?? 0).toLocaleString()}` : `Template: ৳${(profile?.monthly_rent_fixed ?? 0).toLocaleString()}`}
+                </Text>
+              )}
             </View>
 
             <View style={{ flex: 1, minWidth: '45%', backgroundColor: theme.surfaceSubtle, padding: 10, borderRadius: 12 }}>
@@ -719,8 +740,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 {language === 'bn' ? 'মেস মিল / বাজার' : 'Mess Meal Advance'}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#F43F5E', marginTop: 2 }}>
-                ৳ {(profile?.mess_meal_fixed ?? 0).toLocaleString()}
+                ৳ {(awaitingIncome ? 0 : (profile?.mess_meal_fixed ?? 0)).toLocaleString()}
               </Text>
+              {awaitingIncome && (profile?.mess_meal_fixed ?? 0) > 0 && (
+                <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 2 }}>
+                  {language === 'bn' ? `টেমপ্লেট: ৳${(profile?.mess_meal_fixed ?? 0).toLocaleString()}` : `Template: ৳${(profile?.mess_meal_fixed ?? 0).toLocaleString()}`}
+                </Text>
+              )}
             </View>
 
             <View style={{ flex: 1, minWidth: '45%', backgroundColor: theme.surfaceSubtle, padding: 10, borderRadius: 12 }}>
@@ -728,7 +754,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 {language === 'bn' ? 'সেমিস্টার ফি কিস্তি' : 'Semester Fee Reserve'}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#38BDF8', marginTop: 2 }}>
-                ৳ {(profile?.academic_fee_fixed ?? 0).toLocaleString()}
+                ৳ {(awaitingIncome ? 0 : (profile?.academic_fee_fixed ?? 0)).toLocaleString()}
               </Text>
             </View>
 

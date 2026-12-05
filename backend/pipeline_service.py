@@ -401,32 +401,41 @@ class HybridPipelineService:
             elif daily_safe >= 120.0:
                 hybrid_prob = min(0.58, hybrid_prob)
 
-        if awaiting_new_month_income and spendable_variable_pool >= 0:
-            hybrid_prob = min(0.15, hybrid_prob)
-
-        risk_pct = round(min(98.0, max(5.0, hybrid_prob * 100)), 1)
-
-        # 6. Risk Tiering & Bilingual Warnings
-        if awaiting_new_month_income and spendable_variable_pool >= 0:
-            tier = "LOW RISK"
-            tier_bn = "কম ঝুঁকি"
-            warn_en = "Waiting for this month's income from family or work. Add your funds when received to activate full Three-Bucket pacing."
-            warn_bn = "পরিবার বা কাজের টাকা পেলে এই মাসের আয় যোগ করুন — তারপর সম্পূর্ণ বাজেট ও ঝুঁকি হিসাব সক্রিয় হবে।"
-        elif risk_pct >= 70.0:
+        if awaiting_new_month_income and monthly_allowance < fixed_baseline_total:
+            if monthly_allowance <= 0:
+                risk_pct = 82.0
+            else:
+                ratio = monthly_allowance / max(1.0, fixed_baseline_total)
+                risk_pct = round(min(85.0, max(70.0, 82.0 - ratio * 12.0)), 1)
             tier = "HIGH RISK"
             tier_bn = "উচ্চ ঝুঁকি"
-            warn_en = "Critical Warning: Projected to run out of money before month-end. Cut non-essential spending immediately and adhere strictly to your daily limit."
-            warn_bn = "জরুরি সতর্কতা: মাস শেষ হওয়ার আগেই টাকা ফুরিয়ে যাওয়ার তীব্র ঝুঁকি রয়েছে। অপ্রয়োজনীয় খরচ এখনই বন্ধ করুন এবং দৈনিক বাজেট মেনে চলুন।"
-        elif risk_pct >= 40.0:
-            tier = "MODERATE RISK"
-            tier_bn = "মাঝারি ঝুঁকি"
-            warn_en = "Caution: Moderate financial vulnerability detected. Monitor food & bKash transactions and preserve your end-of-month cash reserve."
-            warn_bn = "সতর্কতা: মাঝারি আর্থিক ঝুঁকি। খাবার ও মোবাইল ব্যাংকিং খরচে সংযত থাকুন এবং জরুরি সঞ্চয় অক্ষুণ্ণ রাখুন।"
+            warn_en = (
+                f"This month's income hasn't been added yet. Current balance (৳{int(monthly_allowance)}) "
+                f"is below your ৳{int(fixed_baseline_total)} Rent & Mess obligations."
+            )
+            warn_bn = (
+                f"এই মাসের আয় এখনও যোগ করা হয়নি। বর্তমান ব্যালেন্স (৳{int(monthly_allowance)}) "
+                f"আপনার ৳{int(fixed_baseline_total)} ভাড়া ও মিল খরচের চেয়ে কম।"
+            )
         else:
-            tier = "LOW RISK"
-            tier_bn = "কম ঝুঁকি"
-            warn_en = "Safe: Your daily spending burn rate is stable. Keep logging transactions and maintain your monthly savings pace."
-            warn_bn = "নিরাপদ: আপনার খরচের গতি অত্যন্ত নিয়ন্ত্রিত ও স্থিতিশীল। নিয়মিত হিসাব রাখুন এবং সঞ্চয় ধরে রাখুন।"
+            risk_pct = round(min(98.0, max(5.0, hybrid_prob * 100)), 1)
+
+            # 6. Risk Tiering & Bilingual Warnings
+            if risk_pct >= 70.0:
+                tier = "HIGH RISK"
+                tier_bn = "উচ্চ ঝুঁকি"
+                warn_en = "Critical Warning: Projected to run out of money before month-end. Cut non-essential spending immediately and adhere strictly to your daily limit."
+                warn_bn = "জরুরি সতর্কতা: মাস শেষ হওয়ার আগেই টাকা ফুরিয়ে যাওয়ার তীব্র ঝুঁকি রয়েছে। অপ্রয়োজনীয় খরচ এখনই বন্ধ করুন এবং দৈনিক বাজেট মেনে চলুন।"
+            elif risk_pct >= 40.0:
+                tier = "MODERATE RISK"
+                tier_bn = "মাঝারি ঝুঁকি"
+                warn_en = "Caution: Moderate financial vulnerability detected. Monitor food & bKash transactions and preserve your end-of-month cash reserve."
+                warn_bn = "সতর্কতা: মাঝারি আর্থিক ঝুঁকি। খাবার ও মোবাইল ব্যাংকিং খরচে সংযত থাকুন এবং জরুরি সঞ্চয় অক্ষুণ্ণ রাখুন।"
+            else:
+                tier = "LOW RISK"
+                tier_bn = "কম ঝুঁকি"
+                warn_en = "Safe: Your daily spending burn rate is stable. Keep logging transactions and maintain your monthly savings pace."
+                warn_bn = "নিরাপদ: আপনার খরচের গতি অত্যন্ত নিয়ন্ত্রিত ও স্থিতিশীল। নিয়মিত হিসাব রাখুন এবং সঞ্চয় ধরে রাখুন।"
 
         # 7. Extract Triggered Top Drivers
         drivers: List[RiskDriver] = []
