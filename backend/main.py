@@ -1672,10 +1672,10 @@ _LANDING_HTML = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pockit BD (Pocket Kit) — Student Expense Tracker &amp; Mess Meal Calculator (Bangladesh)</title>
+  <title>Pockit Student Expense Tracker (Pocket Kit App) — Pockit by Swapnil | Mess Meal &amp; Budget BD</title>
   <link rel="icon" type="image/png" href="https://pockit-backend-eppq.onrender.com/favicon.png" />
-  <meta name="description" content="Pockit BD (Pocket Kit) is a free bilingual (English &amp; বাংলা) student expense tracker Bangladesh (খরচের হিসাব / khoroch track app), mess meal calculator (মেস মিল হিসাব), bKash/Nagad SMS tracker, and ML financial risk coach." />
-  <meta name="keywords" content="Pockit, Pocket Kit, Pockit app, Pockit APK download, student expense tracker Bangladesh, financial management app, money manager, budget app BD, mess meal calculator, bKash Nagad tracker, khoroch track app, taka hisab app, mess meal hisab, masher khoroch, poket khoroch, taka track, ছাত্রদের বাজেট অ্যাপ, খরচ ট্র্যাকার, টাকা হিসাব অ্যাপ, মেস মিল হিসাব, প্রতিদিনের খরচ" />
+  <meta name="description" content="Pockit Student Expense Tracker (Pocket Kit apps) by Swapnil — free bilingual (English &amp; বাংলা) khoroch track app, mess meal hisab calculator, bKash/Nagad SMS tracker, and ML risk coach for Bangladesh." />
+  <meta name="keywords" content="Pockit, Pockit Swapnil, Pockit by Swapnil, Pocket Kit, Pocket Kit app, Pocket Kit apps, Pockit student expense tracker, Pockit APK download, student expense tracker Bangladesh, budget app BD, mess meal calculator, bKash Nagad tracker, khoroch track app, taka hisab app, mess meal hisab, ছাত্রদের বাজেট অ্যাপ, খরচ ট্র্যাকার, টাকা হিসাব অ্যাপ, মেস মিল হিসাব" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://pockit-backend-eppq.onrender.com/" />
   <meta property="og:type" content="website" />
@@ -1696,8 +1696,8 @@ _LANDING_HTML = """<!DOCTYPE html>
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "Pockit (Pocket Kit) — Student Money & Risk Coach",
-    "alternateName": ["Pockit App", "Pocket Kit", "Khoroch Track BD"],
+    "name": "Pockit Student Expense Tracker (Pocket Kit) — Pockit by Swapnil",
+    "alternateName": ["Pockit App", "Pockit Swapnil", "Pocket Kit", "Pocket Kit app", "Pocket Kit apps", "Pockit student expense tracker", "Khoroch Track BD"],
     "softwareVersion": "2.1.2",
     "operatingSystem": "Android, Web",
     "applicationCategory": "FinanceApplication",
@@ -1777,9 +1777,9 @@ _LANDING_HTML = """<!DOCTYPE html>
 <body>
   <main class="wrap">
     <section class="card">
-      <span class="badge">Pockit BD (Pocket Kit) · v2.1.2 Android APK &amp; Web</span>
-      <h1>Pockit BD (Pocket Kit) — Student Expense Tracker, Mess Meal Hisab &amp; ML Risk Coach</h1>
-      <p class="sub">Free bilingual (English &amp; বাংলা) <strong>student budget app for Bangladesh</strong> (ছাত্রদের বাজেট অ্যাপ). Track daily khoroch (খরচের হিসাব / টাকা হিসাব), manage hall or bachelor <strong>mess meal hisab</strong> (মেস মিল হিসাব &amp; refunds), parse bKash/Nagad SMS inflows, and forecast month-end financial risk before running out of money.</p>
+      <span class="badge">Pockit Swapnil · Pocket Kit App · v2.1.2 Free Android APK</span>
+      <h1>Pockit Student Expense Tracker (Pocket Kit App) — Mess Meal Hisab &amp; Risk Coach</h1>
+      <p class="sub">Welcome to <strong>Pockit (Pocket Kit)</strong> by <strong>Swapnil</strong>—a free bilingual (English &amp; বাংলা) <strong>Pockit student expense tracker</strong> and daily budget app for Bangladesh (ছাত্রদের বাজেট অ্যাপ). Part of the <strong>Pocket Kit apps</strong> ecosystem for tracking daily khoroch (খরচের হিসাব / টাকা হিসাব), hall or bachelor <strong>mess meal hisab</strong> (মেস মিল হিসাব &amp; refunds), bKash/Nagad SMS inflows, and month-end ML financial risk.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="/download">Direct Download APK (v2.1.2 Free)</a>
         <a class="btn btn-secondary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">All GitHub Releases</a>
@@ -1820,7 +1820,7 @@ _LANDING_HTML = """<!DOCTYPE html>
       </div>
     </section>
     <footer>
-      Built by <a href="https://mrswapnil.me">Md. Miftahur Rahman Swapnil</a> ·
+      <strong>Pockit Swapnil</strong> (Pocket Kit Apps) · Built by <a href="https://mrswapnil.me">Md. Miftahur Rahman Swapnil</a> ·
       <a href="/privacy">Privacy Policy</a> ·
       <a href="mailto:miftahurr503@gmail.com">miftahurr503@gmail.com</a>
     </footer>
@@ -1849,13 +1849,13 @@ def download_app_page(ref: Optional[str] = Query(None)):
     referrer = db.lookup_referrer_by_code(clean_ref) if clean_ref else None
     ref_name = (referrer or {}).get("full_name") or (referrer or {}).get("calling_name") or ""
     invite_banner = ""
-    og_title = "Download Pockit v2.1.2 (Pocket Kit) — Free Student Money &amp; Mess App"
-    og_desc = "Install Pockit Android APK free! Bilingual EN/বাংলা expense tracker, mess meal calculator, bKash/Nagad SMS parser &amp; ML financial risk coach."
+    og_title = "Download Pockit Student Expense Tracker v2.1.2 (Pocket Kit App by Swapnil)"
+    og_desc = "Download Pockit Swapnil / Pocket Kit apps Android APK free! Bilingual EN/বাংলা student expense tracker, mess meal calculator, bKash/Nagad SMS parser &amp; ML risk coach."
     canonical_url = "https://pockit-backend-eppq.onrender.com/download"
     if clean_ref:
         who = html_lib.escape(ref_name if ref_name else f"Friend ({clean_ref})")
         safe_code = html_lib.escape(clean_ref)
-        og_title = f"Invited by {who} — Download Pockit (Pocket Kit) v2.1.2"
+        og_title = f"Invited by {who} — Download Pockit (Pocket Kit App) v2.1.2"
         og_desc = f"Use referral code {safe_code} after installing Pockit to unlock campus rewards &amp; smart student budgeting!"
         invite_banner = (
             f'<div class="ref-box">'
@@ -1907,9 +1907,9 @@ def download_app_page(ref: Optional[str] = Query(None)):
 <body>
   <main class="wrap">
     <section class="card">
-      <span class="pill">Pockit v2.1.2 · Free Android APK</span>
-      <h1>Download Pockit</h1>
-      <p class="sub">Smart student budgeting, daily khoroch tracker, mess meal calculator, bKash/Nagad SMS parser &amp; ML financial risk coach.</p>
+      <span class="pill">Pockit Swapnil · Pocket Kit App v2.1.2 · Free Android APK</span>
+      <h1>Download Pockit Student Expense Tracker</h1>
+      <p class="sub">Install the official <strong>Pocket Kit</strong> Android APK by Swapnil — smart student budgeting, daily khoroch tracker, mess meal calculator, bKash/Nagad SMS parser &amp; ML risk coach.</p>
       __INVITE_BANNER__
       <a id="apkBtn" class="btn btn-primary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">Download Latest Android APK</a>
       <a class="btn btn-secondary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">View Release Notes on GitHub</a>
