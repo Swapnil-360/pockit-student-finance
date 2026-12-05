@@ -20,7 +20,12 @@ export interface AppUpdateInfo {
 }
 
 export function getCurrentAppVersion(): string {
-  return String(Constants.expoConfig?.version || '2.0.1').replace(/^v/i, '').trim();
+  const nativeVersion = String(Constants.expoConfig?.version || '2.1.1').replace(/^v/i, '').trim();
+  // When delivered via EAS OTA onto an older native APK (e.g. 2.1.0), the JS bundle carries LATEST_WHATS_NEW.version (2.1.1)
+  if (compareVersions(LATEST_WHATS_NEW.version, nativeVersion) > 0) {
+    return LATEST_WHATS_NEW.version;
+  }
+  return nativeVersion;
 }
 
 export function compareVersions(latest: string, current: string): number {
