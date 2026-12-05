@@ -21,7 +21,8 @@ import { SplashScreen } from './src/screens/SplashScreen';
 import { PinLockScreen } from './src/screens/PinLockScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { OnboardingWizard } from './src/screens/OnboardingWizard';
-import { syncDailyReminderFromStorage } from './src/services/notifications';
+import { syncDailyReminderFromStorage, scheduleDailySpendingReminder } from './src/services/notifications';
+import { markOtaUpdateReady } from './src/services/appUpdater';
 import * as Notifications from 'expo-notifications';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { CalendarLedgerScreen } from './src/screens/CalendarLedgerScreen';
@@ -52,7 +53,6 @@ import {
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from './src/services/supabaseClient';
-import { scheduleDailySpendingReminder } from './src/services/notifications';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -155,6 +155,7 @@ function AppContent() {
         if (check.isAvailable) {
           const fetched = await Updates.fetchUpdateAsync();
           if (fetched.isNew) {
+            markOtaUpdateReady();
             Alert.alert(
               'Update Ready',
               'A new version of Pockit has been downloaded. Restart now to apply the update.',

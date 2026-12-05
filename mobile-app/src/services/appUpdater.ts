@@ -95,8 +95,15 @@ export async function checkForGitHubUpdate(): Promise<AppUpdateInfo> {
   }
 }
 
+let otaDownloadedReady = false;
+
+export function markOtaUpdateReady() {
+  otaDownloadedReady = true;
+}
+
 export async function checkForOtaUpdate(): Promise<boolean> {
-  if (Platform.OS === 'web' || __DEV__) return false;
+  if (Platform.OS === 'web' || __DEV__ || !Updates.isEnabled) return false;
+  if (otaDownloadedReady) return true;
   try {
     const res = await Updates.checkForUpdateAsync();
     return Boolean(res.isAvailable);
@@ -106,10 +113,15 @@ export async function checkForOtaUpdate(): Promise<boolean> {
 }
 
 export async function applyOtaUpdate(): Promise<boolean> {
-  if (Platform.OS === 'web' || __DEV__) return false;
+  if (Platform.OS === 'web' || __DEV__ || !Updates.isEnabled) return false;
   try {
+    if (otaDownloadedReady) {
+      await Updates.reloadAsync();
+      return true;
+    }
     const fetched = await Updates.fetchUpdateAsync();
     if (fetched.isNew) {
+      otaDownloadedReady = true;
       await Updates.reloadAsync();
       return true;
     }
