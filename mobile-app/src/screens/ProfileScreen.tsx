@@ -55,6 +55,7 @@ import {
 } from '../services/notifications';
 import {
   AppUpdateInfo,
+  LATEST_WHATS_NEW,
   checkForGitHubUpdate,
   checkForOtaUpdate,
   applyOtaUpdate,
@@ -2730,6 +2731,76 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   </Text>
                 </TouchableOpacity>
               </View>
+            ) : otaAvailable ? (
+              <View style={{ paddingVertical: 10, gap: 10 }}>
+                <View style={{ alignItems: 'center', gap: 8 }}>
+                  <View
+                    style={{
+                      width: 52,
+                      height: 52,
+                      borderRadius: 26,
+                      backgroundColor: 'rgba(244, 123, 78, 0.14)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons name="cloud-download-outline" size={28} color="#F47B4E" />
+                  </View>
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: theme.textPrimary, textAlign: 'center' }}>
+                    {language === 'bn'
+                      ? `নতুন ভার্সন v${LATEST_WHATS_NEW.version} উপলব্ধ!`
+                      : `New Version v${LATEST_WHATS_NEW.version} Available!`}
+                  </Text>
+                  <Text style={{ fontSize: 13, color: theme.textSecondary, textAlign: 'center' }}>
+                    {language === 'bn'
+                      ? `v${updateResult?.currentVersion || getCurrentAppVersion()} → v${LATEST_WHATS_NEW.version} ইনস্ট্যান্ট প্যাচ আপডেট করার জন্য প্রস্তুত।`
+                      : `Instant patch v${LATEST_WHATS_NEW.version} is ready to install (current: v${updateResult?.currentVersion || getCurrentAppVersion()}).`}
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    backgroundColor: theme.surfaceSubtle,
+                    borderColor: theme.border,
+                    borderWidth: 1,
+                    borderRadius: 12,
+                    padding: 12,
+                    gap: 6,
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.textPrimary }}>
+                    {language === 'bn' ? LATEST_WHATS_NEW.titleBn : LATEST_WHATS_NEW.titleEn}
+                  </Text>
+                  {(language === 'bn' ? LATEST_WHATS_NEW.highlightsBn : LATEST_WHATS_NEW.highlightsEn).map((item, idx) => (
+                    <Text key={idx} style={{ fontSize: 12, color: theme.textSecondary, lineHeight: 17 }}>
+                      {`• ${item}`}
+                    </Text>
+                  ))}
+                </View>
+
+                <TouchableOpacity
+                  disabled={applyingOta}
+                  onPress={async () => {
+                    setApplyingOta(true);
+                    await applyOtaUpdate();
+                    setApplyingOta(false);
+                  }}
+                  style={{
+                    marginTop: 4,
+                    width: '100%',
+                    paddingVertical: 13,
+                    borderRadius: 12,
+                    backgroundColor: theme.primary,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' }}>
+                    {applyingOta
+                      ? language === 'bn' ? 'আপডেট প্রয়োগ হচ্ছে...' : 'Applying Patch...'
+                      : language === 'bn' ? 'ইনস্ট্যান্ট প্যাচ প্রয়োগ ও রিস্টার্ট করুন' : 'Apply Instant Patch & Restart'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             ) : (
               <View style={{ alignItems: 'center', paddingVertical: 18, gap: 10 }}>
                 <View
@@ -2752,31 +2823,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                     ? `আপনি Pockit-এর সর্বশেষ ভার্সন (v${updateResult?.currentVersion || getCurrentAppVersion()}) ব্যবহার করছেন।`
                     : `You are running the latest version of Pockit (v${updateResult?.currentVersion || getCurrentAppVersion()}).`}
                 </Text>
-
-                {otaAvailable && (
-                  <TouchableOpacity
-                    disabled={applyingOta}
-                    onPress={async () => {
-                      setApplyingOta(true);
-                      await applyOtaUpdate();
-                      setApplyingOta(false);
-                    }}
-                    style={{
-                      marginTop: 6,
-                      width: '100%',
-                      paddingVertical: 13,
-                      borderRadius: 12,
-                      backgroundColor: theme.primary,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' }}>
-                      {applyingOta
-                        ? language === 'bn' ? 'আপডেট প্রয়োগ হচ্ছে...' : 'Applying Patch...'
-                        : language === 'bn' ? 'ইনস্ট্যান্ট প্যাচ প্রয়োগ ও রিস্টার্ট করুন' : 'Apply Instant Patch & Restart'}
-                    </Text>
-                  </TouchableOpacity>
-                )}
               </View>
             )}
           </View>
