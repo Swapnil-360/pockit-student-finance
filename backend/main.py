@@ -1672,9 +1672,9 @@ _LANDING_HTML = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pockit (Pocket Kit) — Student Money, Khoroch Track &amp; Mess Meal App (Bangladesh)</title>
+  <title>Pockit BD (Pocket Kit) — Student Expense Tracker &amp; Mess Meal Calculator (Bangladesh)</title>
   <link rel="icon" type="image/png" href="https://pockit-backend-eppq.onrender.com/favicon.png" />
-  <meta name="description" content="Pockit (Pocket Kit) is a free bilingual (English &amp; বাংলা) student expense tracker (খরচের হিসাব / khoroch track), mess meal calculator (মেস মিল হিসাব), bKash/Nagad budget planner, and ML financial risk coach for Bangladesh." />
+  <meta name="description" content="Pockit BD (Pocket Kit) is a free bilingual (English &amp; বাংলা) student expense tracker Bangladesh (খরচের হিসাব / khoroch track app), mess meal calculator (মেস মিল হিসাব), bKash/Nagad SMS tracker, and ML financial risk coach." />
   <meta name="keywords" content="Pockit, Pocket Kit, Pockit app, Pockit APK download, student expense tracker Bangladesh, financial management app, money manager, budget app BD, mess meal calculator, bKash Nagad tracker, khoroch track app, taka hisab app, mess meal hisab, masher khoroch, poket khoroch, taka track, ছাত্রদের বাজেট অ্যাপ, খরচ ট্র্যাকার, টাকা হিসাব অ্যাপ, মেস মিল হিসাব, প্রতিদিনের খরচ" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://pockit-backend-eppq.onrender.com/" />
@@ -1738,25 +1738,38 @@ _LANDING_HTML = """<!DOCTYPE html>
           "@type": "Answer",
           "text": "Yes. Pockit is 100% bilingual (English & বাংলা) and includes a Mess Meal & Refund Tracker, bKash/Nagad/Rocket cashflow logging, Dream Goal Vault, and Gemini AI financial coaching."
         }
+      },
+      {
+        "@type": "Question",
+        "name": "Who is Pockit BD (Pocket Kit) built for?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Pockit BD is built for Bangladeshi university students living in university halls, bachelor mess-hostels, rented flats, or with family, helping track monthly funds, tuition/freelance inflows, daily khoroch, and month-end budget risk without an account required in Guest Mode."
+        }
       }
     ]
   }
   </script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0B1218; color: #F8FAFC; margin: 0; padding: 36px 16px; line-height: 1.65; }
-    .wrap { max-width: 820px; margin: 0 auto; }
+    .wrap { max-width: 860px; margin: 0 auto; }
     .card { background: #121A22; border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 32px; }
     .badge { display: inline-block; background: rgba(244,123,78,0.16); color: #F47B4E; font-weight: 700; font-size: 12px; padding: 5px 12px; border-radius: 999px; }
-    h1 { font-size: 32px; margin: 14px 0 8px; line-height: 1.2; }
-    .sub { color: #94A3B8; font-size: 16px; margin-bottom: 24px; }
-    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    h1 { font-size: 29px; margin: 14px 0 10px; line-height: 1.24; }
+    .sub { color: #94A3B8; font-size: 15.5px; margin-bottom: 22px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
     .btn { display: inline-block; padding: 12px 22px; border-radius: 12px; font-weight: 700; text-decoration: none; font-size: 14px; }
     .btn-primary { background: #10B981; color: #052E16; }
     .btn-secondary { background: rgba(255,255,255,0.06); color: #F8FAFC; border: 1px solid rgba(255,255,255,0.12); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 26px; }
     .feat { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 16px; }
     .feat h2 { font-size: 15px; margin: 0 0 6px; color: #F47B4E; }
     .feat p { font-size: 13.5px; color: #CBD5E1; margin: 0; }
+    .faq-box { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 22px; }
+    .faq-box h2.sec { font-size: 17px; color: #F8FAFC; margin: 0 0 14px; }
+    .faq-item { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+    .faq-item h3 { font-size: 14px; margin: 0 0 4px; color: #34D399; }
+    .faq-item p { font-size: 13.2px; color: #CBD5E1; margin: 0; }
     footer { margin-top: 24px; font-size: 12.5px; color: #64748B; text-align: center; }
     footer a { color: #94A3B8; }
   </style>
@@ -1764,9 +1777,9 @@ _LANDING_HTML = """<!DOCTYPE html>
 <body>
   <main class="wrap">
     <section class="card">
-      <span class="badge">Pockit (Pocket Kit) · Student Financial Intelligence</span>
-      <h1>Spend smarter. Live easier.</h1>
-      <p class="sub">Bilingual (English &amp; বাংলা) student financial management, daily khoroch tracker (খরচের হিসাব), mess meal calculator (মেস মিল হিসাব), Dream Goal vault, and AI risk coach for Bangladesh.</p>
+      <span class="badge">Pockit BD (Pocket Kit) · v2.1.2 Android APK &amp; Web</span>
+      <h1>Pockit BD (Pocket Kit) — Student Expense Tracker, Mess Meal Hisab &amp; ML Risk Coach</h1>
+      <p class="sub">Free bilingual (English &amp; বাংলা) <strong>student budget app for Bangladesh</strong> (ছাত্রদের বাজেট অ্যাপ). Track daily khoroch (খরচের হিসাব / টাকা হিসাব), manage hall or bachelor <strong>mess meal hisab</strong> (মেস মিল হিসাব &amp; refunds), parse bKash/Nagad SMS inflows, and forecast month-end financial risk before running out of money.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="/download">Direct Download APK (v2.1.2 Free)</a>
         <a class="btn btn-secondary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">All GitHub Releases</a>
@@ -1775,15 +1788,34 @@ _LANDING_HTML = """<!DOCTYPE html>
       <div class="grid">
         <div class="feat">
           <h2>Safe Daily Spending Limit</h2>
-          <p>Ring-fences fixed rent and mess meal advance so you always know what is safe to spend today.</p>
+          <p>Ring-fences fixed seat rent, tuition reserve, and protected target savings so you know your exact daily khoroch allowance.</p>
         </div>
         <div class="feat">
-          <h2>Mess Meal &amp; Refund Tracker</h2>
-          <p>Log daily meals with custom rates and automatic daily carry-forward to track surplus or deficit.</p>
+          <h2>Mess Meal Hisab &amp; Refunds</h2>
+          <p>Built for Bangladeshi mess-hostels &amp; halls: log daily meals, track advance balances, and calculate automatic month-end refunds.</p>
         </div>
         <div class="feat">
-          <h2>ML Risk &amp; Smart Coach</h2>
-          <p>24-feature ML risk forecasting with &ldquo;Ask AI Before I Buy&rdquo; simulation and daily bilingual coaching.</p>
+          <h2>ML Risk &amp; What-If Simulator</h2>
+          <p>24-feature ML risk forecasting with personalized counterfactual cuts, interactive daily cut sliders, and Smart Coach advice.</p>
+        </div>
+        <div class="feat">
+          <h2>bKash / Nagad SMS &amp; 1-Tap Log</h2>
+          <p>Auto-detect inflows/outflows from MFS SMS, log Tea/Rickshaw/Meal in 1 tap with 6s Undo, and share campus referral links.</p>
+        </div>
+      </div>
+      <div class="faq-box">
+        <h2 class="sec">Frequently Asked Questions — Student Money &amp; Mess Meal App BD</h2>
+        <div class="faq-item">
+          <h3>How do I download Pockit Android APK for free?</h3>
+          <p>Click the Direct Download APK button on this page or visit <a href="/download" style="color:#34D399;">/download</a> (and our official GitHub Releases page) to install Pockit v2.1.2 free—no Play Store required.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Does Pockit support Bangla, mess meal calculation, and bKash/Nagad tracking?</h3>
+          <p>Yes. Pockit (Pocket Kit) is 100% bilingual (English &amp; বাংলা) with Mess Meal &amp; Refund Tracking (মেস মিল হিসাব), bKash/Nagad/Rocket SMS parsing, Dream Goal Vault, and Smart Coach tips.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Who is Pockit BD (Pocket Kit) built for?</h3>
+          <p>Built specifically for university students in Bangladesh (Dhaka, Chattogram, Rajshahi, and nationwide) across university halls, bachelor messes, rented flats, and day-scholar family homes—try everything instantly in Guest Mode without registration.</p>
         </div>
       </div>
     </section>
