@@ -148,9 +148,19 @@ async function patchCachedDashboard(userId: string, updater: (prev: DashboardDat
   notifyDashboardListeners(userId, next);
 }
 
-export async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
-  const controller = new AbortController();
-  const id = setTimeout(() => controller.abort(), timeoutMs);
+export async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 15000): Promise<Response> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let id: ReturnType<typeof setTimeout> | undefined;
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    id = setTimeout(() => {
+      try {
+        controller?.abort('Request timeout');
+      } catch {}
+      reject(new Error('Request timeout'));
+    }, timeoutMs);
+  });
+
   try {
     const headers: Record<string, string> = {
       ...(options.headers as Record<string, string> | undefined),
@@ -164,14 +174,14 @@ export async function fetchWithTimeout(url: string, options: RequestInit = {}, t
         headers['Authorization'] = `Bearer ${token}`;
       }
     }
-    const response = await fetch(url, {
+    const fetchPromise = fetch(url, {
       ...options,
       headers,
-      signal: controller.signal,
+      ...(controller && Platform.OS !== 'web' ? { signal: controller.signal } : {}),
     });
-    return response;
+    return await Promise.race([fetchPromise, timeoutPromise]);
   } finally {
-    clearTimeout(id);
+    if (id !== undefined) clearTimeout(id);
   }
 }
 
