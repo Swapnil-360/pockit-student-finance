@@ -677,7 +677,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 {language === 'bn' ? 'মাসিক বাজেট ও আর্থিক হিসাব' : 'Monthly Budget & Baseline'}
               </Text>
               <Text style={[styles.itemSub, { color: theme.textSecondary }]}>
-                {language === 'bn' ? 'বাধ্যতামূলক খরচ ও দৈনিক ব্যয়ের নিরাপদ সীমা' : 'Fixed living obligations & safe daily limit'}
+                {language === 'bn'
+                  ? 'সংরক্ষিত মাসিক টেমপ্লেট • মাসের আয় যোগ করলে সক্রিয় হয়'
+                  : 'Saved monthly template • Activates when monthly income is added'}
               </Text>
             </View>
             <TouchableOpacity

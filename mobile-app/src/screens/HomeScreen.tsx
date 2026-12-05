@@ -505,13 +505,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   color = '#EF4444';
                   icon = 'alert-circle';
                   label = language === 'bn' ? 'সীমার বেশি খরচ হচ্ছে' : 'Over daily pace';
-                } else if (riskPct >= 70 || dailySafe < 100) {
+                } else if (riskPct >= 70) {
                   bg = isDark ? 'rgba(244, 123, 78, 0.2)' : '#FFF7ED';
                   border = '#FED7AA';
                   color = '#EA580C';
                   icon = 'warning-outline';
                   label = language === 'bn' ? 'বাজেট চাপে — খরচ কমান' : 'Tight budget — slow down';
-                } else if (riskPct >= 40) {
+                } else if (riskPct >= 40 || (dailySafe < 100 && riskPct >= 30)) {
                   bg = isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7';
                   border = '#FDE68A';
                   color = '#D97706';
@@ -546,7 +546,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
                 if (pool <= 0) return null;
 
-                if (riskPct >= 70 || dailySafe < 100) {
+                if (riskPct >= 70) {
                   return (
                     <Text style={{ fontSize: 10.5, fontWeight: '600', color: '#EA580C', marginTop: 6 }} numberOfLines={2}>
                       {language === 'bn'

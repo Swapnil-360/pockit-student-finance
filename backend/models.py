@@ -295,6 +295,7 @@ class DashboardResponse(BaseModel):
     on_track_streak: int = 0
     streak_summary: Optional[StreakSummary] = None
     enable_mess_meals: Optional[bool] = None
+    awaiting_new_month_income: bool = False
 
 
 # --- 5. TAKATRACK SMART COACH SCHEMAS ---
