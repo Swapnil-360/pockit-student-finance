@@ -51,3 +51,4 @@ jobs:
       - name: Build admin panel
         working-directory: admin-panel
         run: npm run build
+
