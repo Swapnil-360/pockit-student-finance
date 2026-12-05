@@ -334,8 +334,8 @@ export const CalendarLedgerScreen: React.FC<CalendarLedgerScreenProps> = ({
     }
   };
 
-  const getCategoryIcon = (category: string): keyof typeof Ionicons.glyphMap => {
-    switch (category.toLowerCase()) {
+  const getCategoryIcon = (category?: string): keyof typeof Ionicons.glyphMap => {
+    switch (String(category || 'other').toLowerCase()) {
       case 'food':
         return 'fast-food-outline';
       case 'transport':
