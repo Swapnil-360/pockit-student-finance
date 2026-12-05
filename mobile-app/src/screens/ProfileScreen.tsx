@@ -39,6 +39,11 @@ import {
   fetchStreakLeaderboard,
   submitAppFeedback,
   fetchDashboard,
+  subscribeDashboardCache,
+  getCachedDashboard,
+  fetchRolloverStatus,
+  fetchMessSummary,
+  DashboardData,
   UserData,
 } from '../services/api';
 import {
@@ -134,8 +139,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [updateResult, setUpdateResult] = useState<AppUpdateInfo | null>(null);
   const [otaAvailable, setOtaAvailable] = useState(false);
   const [applyingOta, setApplyingOta] = useState(false);
-  const [awaitingIncome, setAwaitingIncome] = useState(false);
-  const [liveMonthlyFunds, setLiveMonthlyFunds] = useState<number | null>(null);
+  const [liveDashboard, setLiveDashboard] = useState<DashboardData | null>(null);
+  const [needsRollover, setNeedsRollover] = useState(false);
+  const [liveMessAdvance, setLiveMessAdvance] = useState<number | null>(null);
+  const [baselineSynced, setBaselineSynced] = useState(false);
 
   // Account Management State
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -158,12 +165,42 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     loadProfile();
     loadSubscription();
     loadStreakStats();
-    fetchDashboard(user.id)
-      .then((d) => {
-        setAwaitingIncome(Boolean(d?.awaiting_new_month_income));
-        setLiveMonthlyFunds(typeof d?.monthly_allowance === 'number' ? d.monthly_allowance : null);
+
+    let active = true;
+    getCachedDashboard(user.id)
+      .then((cached) => {
+        if (active && cached) {
+          setLiveDashboard(cached);
+          setBaselineSynced(true);
+        }
       })
       .catch(() => {});
+
+    const unsubscribe = subscribeDashboardCache((uid, data) => {
+      if (active && uid === user.id) {
+        setLiveDashboard(data);
+        setBaselineSynced(true);
+      }
+    });
+
+    Promise.allSettled([
+      fetchDashboard(user.id),
+      fetchRolloverStatus(user.id),
+      fetchMessSummary(user.id),
+    ]).then(([dashRes, rolloverRes, messRes]) => {
+      if (!active) return;
+      if (dashRes.status === 'fulfilled' && dashRes.value) {
+        setLiveDashboard(dashRes.value);
+      }
+      if (rolloverRes.status === 'fulfilled' && rolloverRes.value) {
+        setNeedsRollover(Boolean(rolloverRes.value.needs_rollover));
+      }
+      if (messRes.status === 'fulfilled' && messRes.value) {
+        setLiveMessAdvance(messRes.value.meal_advance_paid ?? 0);
+      }
+      setBaselineSynced(true);
+    });
+
     getDailyReminderSettings().then(async (s) => {
       setReminderHour(s.hour);
       setReminderMinute(s.minute);
@@ -176,7 +213,35 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       }
       setDailyReminderEnabled(s.enabled);
     });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [user.id]);
+
+  const awaitingIncome =
+    !baselineSynced ||
+    Boolean(liveDashboard?.awaiting_new_month_income) ||
+    needsRollover ||
+    (liveDashboard !== null && liveDashboard.total_income_added === 0 && (liveDashboard.monthly_allowance ?? 0) === 0);
+
+  const openBudgetModal = () => {
+    if (awaitingIncome) {
+      setEditAllowance(String(Math.round(liveDashboard?.monthly_allowance ?? 0)));
+      setEditRent('0');
+      setEditMessMeal(String(Math.round(liveMessAdvance ?? 0)));
+      setEditAcademicFee('0');
+      setEditSavings('0');
+    } else if (profile) {
+      setEditAllowance(String(profile.monthly_allowance_fixed ?? 0));
+      setEditRent(String(profile.monthly_rent_fixed ?? 0));
+      setEditMessMeal(String(profile.mess_meal_fixed ?? 0));
+      setEditAcademicFee(String(profile.academic_fee_fixed ?? 0));
+      setEditSavings(String(profile.target_savings ?? profile.savings_goal_fixed ?? 0));
+    }
+    setBudgetModalVisible(true);
+  };
 
   const formatReminderTime = (h: number, m: number) => {
     const period = h >= 12 ? 'PM' : 'AM';
@@ -331,6 +396,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       if (res?.profile) {
         setProfile(res.profile);
       }
+      // Refresh dashboard & mess summary so Home and Profile immediately reflect confirmed month values
+      Promise.allSettled([
+        fetchDashboard(currentUser.id),
+        fetchRolloverStatus(currentUser.id),
+        fetchMessSummary(currentUser.id),
+      ]).then(([dashRes, rolloverRes, messRes]) => {
+        if (dashRes.status === 'fulfilled' && dashRes.value) {
+          setLiveDashboard(dashRes.value);
+        }
+        if (rolloverRes.status === 'fulfilled' && rolloverRes.value) {
+          setNeedsRollover(Boolean(rolloverRes.value.needs_rollover));
+        }
+        if (messRes.status === 'fulfilled' && messRes.value) {
+          setLiveMessAdvance(messRes.value.meal_advance_paid ?? 0);
+        }
+      });
       if (onProfileUpdated) {
         onProfileUpdated(currentUser);
       }
@@ -686,14 +767,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 {language === 'bn' ? 'মাসিক বাজেট ও আর্থিক হিসাব' : 'Monthly Budget & Baseline'}
               </Text>
               <Text style={[styles.itemSub, { color: theme.textSecondary }]}>
-                {language === 'bn'
-                  ? 'সংরক্ষিত মাসিক টেমপ্লেট • মাসের আয় যোগ করলে সক্রিয় হয়'
-                  : 'Saved monthly template • Activates when monthly income is added'}
+                {awaitingIncome
+                  ? (language === 'bn'
+                      ? 'নতুন মাস • এই মাসের আয় বা বাজেট এখনো যোগ করা হয়নি'
+                      : 'New month • Waiting for this month\'s income or baseline')
+                  : (language === 'bn'
+                      ? 'মাসিক নির্দিষ্ট খরচ ও দৈনিক নিরাপদ সীমা'
+                      : 'Fixed living obligations & safe daily limit')}
               </Text>
             </View>
             <TouchableOpacity
               style={[styles.editPill, { borderColor: theme.border, flexShrink: 0 }]}
-              onPress={() => setBudgetModalVisible(true)}
+              onPress={openBudgetModal}
               activeOpacity={0.7}
             >
               <Ionicons name="pencil" size={11} color={theme.primary} />
@@ -702,6 +787,35 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               </Text>
             </TouchableOpacity>
           </View>
+
+          {awaitingIncome && (
+            <TouchableOpacity
+              onPress={openBudgetModal}
+              activeOpacity={0.85}
+              style={{
+                marginTop: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 12,
+                backgroundColor: isDark ? 'rgba(244, 123, 78, 0.14)' : 'rgba(244, 123, 78, 0.08)',
+                borderWidth: 1,
+                borderColor: 'rgba(244, 123, 78, 0.35)',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '600', color: theme.textPrimary, lineHeight: 16 }}>
+                {language === 'bn'
+                  ? 'নতুন মাসের আয়, ভাড়া বা মেস মিল এখনো আপডেট হয়নি। সেট করতে ট্যাপ করুন।'
+                  : 'This month\'s funds, rent, and meal advance are not set yet. Tap to update.'}
+              </Text>
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#F47B4E' }}>
+                {language === 'bn' ? 'আপডেট' : 'Update'}
+              </Text>
+            </TouchableOpacity>
+          )}
 
           {/* Quick Stats Grid */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
@@ -712,13 +826,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   : (language === 'bn' ? 'মোট প্রাপ্ত অর্থ' : 'Total Monthly Funds')}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#10B981', marginTop: 2 }}>
-                ৳ {Math.round(awaitingIncome ? (liveMonthlyFunds ?? 0) : (profile?.monthly_allowance_fixed ?? 10000)).toLocaleString()}
+                ৳ {Math.round(awaitingIncome ? (liveDashboard?.monthly_allowance ?? 0) : (profile?.monthly_allowance_fixed ?? 0)).toLocaleString()}
               </Text>
-              {awaitingIncome && (
-                <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 2 }}>
-                  {language === 'bn' ? `টেমপ্লেট: ৳${(profile?.monthly_allowance_fixed ?? 0).toLocaleString()}` : `Template: ৳${(profile?.monthly_allowance_fixed ?? 0).toLocaleString()}`}
-                </Text>
-              )}
             </View>
 
             <View style={{ flex: 1, minWidth: '45%', backgroundColor: theme.surfaceSubtle, padding: 10, borderRadius: 12 }}>
@@ -728,11 +837,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#F43F5E', marginTop: 2 }}>
                 ৳ {(awaitingIncome ? 0 : (profile?.monthly_rent_fixed ?? 0)).toLocaleString()}
               </Text>
-              {awaitingIncome && (profile?.monthly_rent_fixed ?? 0) > 0 && (
-                <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 2 }}>
-                  {language === 'bn' ? `টেমপ্লেট: ৳${(profile?.monthly_rent_fixed ?? 0).toLocaleString()}` : `Template: ৳${(profile?.monthly_rent_fixed ?? 0).toLocaleString()}`}
-                </Text>
-              )}
             </View>
 
             <View style={{ flex: 1, minWidth: '45%', backgroundColor: theme.surfaceSubtle, padding: 10, borderRadius: 12 }}>
@@ -740,13 +844,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 {language === 'bn' ? 'মেস মিল / বাজার' : 'Mess Meal Advance'}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#F43F5E', marginTop: 2 }}>
-                ৳ {(awaitingIncome ? 0 : (profile?.mess_meal_fixed ?? 0)).toLocaleString()}
+                ৳ {Math.round(awaitingIncome ? (liveMessAdvance ?? 0) : (profile?.mess_meal_fixed ?? 0)).toLocaleString()}
               </Text>
-              {awaitingIncome && (profile?.mess_meal_fixed ?? 0) > 0 && (
-                <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 2 }}>
-                  {language === 'bn' ? `টেমপ্লেট: ৳${(profile?.mess_meal_fixed ?? 0).toLocaleString()}` : `Template: ৳${(profile?.mess_meal_fixed ?? 0).toLocaleString()}`}
-                </Text>
-              )}
             </View>
 
             <View style={{ flex: 1, minWidth: '45%', backgroundColor: theme.surfaceSubtle, padding: 10, borderRadius: 12 }}>
@@ -764,12 +863,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   {language === 'bn' ? 'সুরক্ষিত মাসিক সঞ্চয়' : 'Protected Target Savings'}
                 </Text>
                 <Text style={{ fontSize: 15, fontWeight: '800', color: '#F59E0B', marginTop: 2 }}>
-                  ৳ {(profile?.target_savings ?? profile?.savings_goal_fixed ?? 0).toLocaleString()}
+                  ৳ {(awaitingIncome ? 0 : (profile?.target_savings ?? profile?.savings_goal_fixed ?? 0)).toLocaleString()}
                 </Text>
               </View>
               <TouchableOpacity
                 style={{ backgroundColor: 'rgba(244, 123, 78, 0.15)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, flexShrink: 0 }}
-                onPress={() => setBudgetModalVisible(true)}
+                onPress={openBudgetModal}
               >
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#F47B4E' }}>
                   {language === 'bn' ? 'পরিবর্তন' : 'Recalibrate'}
