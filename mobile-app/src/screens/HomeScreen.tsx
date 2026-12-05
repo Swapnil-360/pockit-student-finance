@@ -36,7 +36,7 @@ import { MessMealTrackerModal } from '../components/MessMealTrackerModal';
 import { NewMonthRolloverModal } from '../components/NewMonthRolloverModal';
 import { SpendingActivityChart } from '../components/SpendingActivityChart';
 import { sendHighRiskAlertNotification, sendAnnouncementLocalNotification } from '../services/notifications';
-import { AppUpdateInfo, checkForGitHubUpdate, shouldNotifyForVersion } from '../services/appUpdater';
+import { AppUpdateInfo, LATEST_WHATS_NEW, checkForGitHubUpdate, shouldNotifyForVersion } from '../services/appUpdater';
 import { getRandomQuote, getNextQuote, MotivationalQuote } from '../constants/quotes';
 import { getCallingName } from '../utils/nameHelper';
 import { getGoalIconName } from '../constants/goalIcons';
@@ -202,6 +202,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 : 'A new version of Pockit is ready on GitHub. Open Notifications to download.'
             ).catch(() => {});
           }
+        } else {
+          const shouldShowPatch = await shouldNotifyForVersion(`whats_new_${LATEST_WHATS_NEW.version}`);
+          if (shouldShowPatch) {
+            sendAnnouncementLocalNotification(
+              language === 'bn' ? LATEST_WHATS_NEW.titleBn : LATEST_WHATS_NEW.titleEn,
+              language === 'bn'
+                ? LATEST_WHATS_NEW.highlightsBn[0]
+                : LATEST_WHATS_NEW.highlightsEn[0]
+            ).catch(() => {});
+          }
         }
 
         // Fire a local OS notification for the newest unseen announcement once
@@ -252,12 +262,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   };
 
-  // Check and fire high-risk push alert if risk is >= 70%
+  // Check and fire high-risk push alert once per day if risk is >= 70%
   useEffect(() => {
     if (current_risk?.risk_score_pct && current_risk.risk_score_pct >= 70) {
-      sendHighRiskAlertNotification(current_risk.risk_score_pct, language);
+      sendHighRiskAlertNotification(current_risk.risk_score_pct, language, user.id);
     }
-  }, [current_risk?.risk_score_pct, language]);
+  }, [current_risk?.risk_score_pct, user.id]);
 
   const handleToggleGoalPause = async (goal: SavingsGoal) => {
     try {

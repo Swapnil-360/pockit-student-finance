@@ -130,3 +130,21 @@ export async function openApkDownload(url: string): Promise<void> {
     await Linking.openURL(url || FALLBACK_RELEASES_URL);
   } catch {}
 }
+
+export const LATEST_WHATS_NEW = {
+  version: '2.1.1',
+  date: '2026-12-05',
+  titleEn: "What's New in Pockit v2.1.1",
+  titleBn: 'Pockit v2.1.1-এ নতুন যা যুক্ত হয়েছে',
+  highlightsEn: [
+    'Smarter New-Month Rollover: carries over exact unspent funds and keeps Rent & Mess Meal Advance clear until confirmed.',
+    'Auto bKash & Nagad SMS Parser: paste any transaction SMS in Quick Add to auto-detect Income or Expense.',
+    'Accurate Risk & Unpaid Alerts: highlights unpaid Rent/Mess and prevents duplicate daily high-risk notifications.',
+  ],
+  highlightsBn: [
+    'স্মার্ট নতুন মাস রোলওভার: অব্যবহৃত ব্যালেন্স সঠিকভাবে যোগ হয় এবং নিশ্চিত না করা পর্যন্ত ভাড়া ও মেস মিল আলাদা থাকে।',
+    'অটো বিকাশ/নগদ SMS পার্সার: যেকোনো লেনদেন মেসেজ পেস্ট করলেই আয় বা খরচ স্বয়ংক্রিয়ভাবে শনাক্ত হয়।',
+    'সঠিক ঝুঁকি সতর্কতা: বকেয়া ভাড়া/মিল সতর্কতা দেখায় এবং একই দিনে একাধিক উচ্চ-ঝুঁকি নোটিফিকেশন বন্ধ করে।',
+  ],
+};
+

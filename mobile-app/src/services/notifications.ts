@@ -214,20 +214,39 @@ export async function sendAnnouncementLocalNotification(title: string, message: 
 }
 
 /**
- * Triggers instant local notification if a sudden expense pushes student into High Risk (>=70%).
+ * Triggers instant local notification at most once per calendar day if a sudden expense
+ * or budget shortfall puts the student into High Risk (>=70%).
  */
 export async function sendHighRiskAlertNotification(
   riskScore: number,
-  language: 'en' | 'bn' = 'bn'
+  language: 'en' | 'bn' = 'bn',
+  userId?: string
 ): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
-    await ensureAndroidChannels();
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const dedupKey = `@pockit_last_high_risk_notified_${userId || 'default'}`;
+    const raw = await AsyncStorage.getItem(dedupKey);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed?.date === today) {
+          return;
+        }
+      } catch {}
+    }
+
+    const granted = await requestNotificationPermissions();
+    if (!granted) return;
+
     const title = language === 'bn' ? 'উচ্চ আর্থিক ঝুঁকি সতর্কতা!' : 'High Financial Risk Alert!';
     const body =
       language === 'bn'
-        ? `আপনার ঝুঁকি স্কোর বেড়ে ${riskScore}% হয়েছে! মাস শেষ হওয়ার আগে বাজেট সংকটের তীব্র সম্ভাবনা। অপ্রয়োজনীয় খরচ এখনই সীমিত করুন।`
-        : `Your risk score has surged to ${riskScore}%! High probability of month-end budget shortage. Freeze non-essential spending.`;
+        ? `আপনার ঝুঁকি স্কোর ${Math.round(riskScore)}% এ পৌঁছেছে। মাস শেষ হওয়ার আগে অপ্রয়োজনীয় খরচ সীমিত রাখুন।`
+        : `Your risk score is ${Math.round(riskScore)}%. Pause non-essential spending to protect your month-end balance.`;
+
+    await AsyncStorage.setItem(dedupKey, JSON.stringify({ date: today, score: Math.round(riskScore) }));
 
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -235,8 +254,9 @@ export async function sendHighRiskAlertNotification(
         body,
         sound: true,
         priority: Notifications.AndroidNotificationPriority.HIGH,
+        data: { type: 'high_risk_alert' },
       },
-      trigger: null,
+      trigger: Platform.OS === 'android' ? { channelId: 'risk-alerts' } : null,
     });
   } catch (error) {
     console.warn('Failed to send high risk alert:', error);
