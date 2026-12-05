@@ -12,8 +12,8 @@ export const ExportsAndSettingsPage: React.FC = () => {
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
-  const [autoVersion, setAutoVersion] = useState('2.1.0');
-  const [autoMode, setAutoMode] = useState<'ota' | 'apk'>('apk');
+  const [autoVersion, setAutoVersion] = useState('2.1.1');
+  const [autoMode, setAutoMode] = useState<'ota' | 'apk'>('ota');
   const [autoPublishing, setAutoPublishing] = useState(false);
 
   const load = () => {
@@ -44,7 +44,7 @@ export const ExportsAndSettingsPage: React.FC = () => {
   };
 
   const handleAutoPublishUpdate = async () => {
-    const cleanVer = autoVersion.replace(/^v/i, '').trim() || '2.1.0';
+    const cleanVer = autoVersion.replace(/^v/i, '').trim() || '2.1.1';
     setAutoPublishing(true);
     try {
       const autoTitle =
@@ -53,8 +53,8 @@ export const ExportsAndSettingsPage: React.FC = () => {
           : `Pockit v${cleanVer} Update Available!`;
       const autoMsg =
         autoMode === 'ota'
-          ? `A new Pockit patch (v${cleanVer}) is live with faster loading, New-Month Rollover, Quick Expense Presets & 7-Day Chart. Reopen Pockit twice to apply!`
-          : `Pockit v${cleanVer} is now out with New-Month Rollover, Quick Expense Presets, 7-Day Spend Chart & cleaner App Guide. Open Notifications or Profile -> Check for Updates to update!`;
+          ? `Pockit patch v${cleanVer} is live with Smarter New-Month Rollover, Auto bKash/Nagad SMS Income & Expense Detection, Unpaid Rent/Mess Risk Warnings, and Deduplicated Daily Risk Alerts. Open Profile -> Check for Updates to apply!`
+          : `Pockit v${cleanVer} is now out with Smarter New-Month Rollover, Auto bKash/Nagad SMS Parser, and Accurate Risk & Unpaid Alerts. Open Notifications or Profile -> Check for Updates to update!`;
       await saveAnnouncement(autoTitle, autoMsg, true);
       load();
     } finally {
@@ -190,7 +190,7 @@ export const ExportsAndSettingsPage: React.FC = () => {
             <input
               value={autoVersion}
               onChange={(e) => setAutoVersion(e.target.value)}
-              placeholder="2.1.0"
+              placeholder="2.1.1"
               className="w-20 bg-[#1A1D21] border border-white/10 rounded-lg px-2.5 py-1.5 text-slate-100 font-semibold"
             />
             <select
