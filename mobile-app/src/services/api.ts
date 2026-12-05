@@ -316,6 +316,12 @@ export interface RiskScoreSummary {
   summary_warning_en: string;
   summary_warning_bn: string;
   top_drivers: RiskDriver[];
+  counterfactual_en?: string;
+  counterfactual_bn?: string;
+  top_controllable_category?: string | null;
+  top_controllable_amount?: number | null;
+  recommended_daily_cut?: number | null;
+  spendable_pool?: number | null;
 }
 
 export interface SavingsGoal {

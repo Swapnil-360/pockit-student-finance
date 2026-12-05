@@ -109,6 +109,10 @@ export const updateFeedbackStatus = (itemId: string, status: 'new' | 'reviewed' 
     body: JSON.stringify({ status, admin_note }),
   });
 export const getModelInfo = () => adminFetch('/api/admin/model-info');
+export const runModelShadowAudit = () =>
+  adminFetch('/api/admin/model-retrain-check', {
+    method: 'POST',
+  });
 
 export const listAnnouncements = () => adminFetch('/api/admin/announcements');
 export const saveAnnouncement = (title: string, message: string, is_active = true) =>

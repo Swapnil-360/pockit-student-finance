@@ -236,6 +236,12 @@ class RiskScoreSummary(BaseModel):
     summary_warning_en: str
     summary_warning_bn: str
     top_drivers: List[RiskDriver]
+    counterfactual_en: Optional[str] = None
+    counterfactual_bn: Optional[str] = None
+    top_controllable_category: Optional[str] = None
+    top_controllable_amount: Optional[float] = None
+    recommended_daily_cut: Optional[int] = None
+    spendable_pool: Optional[float] = None
 
 
 class StreakDayItem(BaseModel):

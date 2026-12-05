@@ -22,7 +22,7 @@ export const BRANDING = {
   taglineBn: 'মাসের শেষে পকেট খালি হওয়ার আগেই সতর্ক হোন!',
   fullTagline: 'মাসের শেষে পকেট খালি হওয়ার আগেই সতর্ক হোন! | Keep your student pocket safe & on track!',
 
-  version: '2.1.1',
+  version: '2.1.2',
   buildNumber: '2026.12.05',
 
   // Asset File References (Drop your custom images in assets/brand/)

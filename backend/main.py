@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 import base64
 import hashlib
 import hmac
+import html as html_lib
 import io
 import json
 import os
@@ -25,7 +26,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 import pandas as pd
 from fastapi import FastAPI, Header, HTTPException, Query, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -155,7 +156,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Student Financial Management & Risk Warning API",
     description="FastAPI service for student budgeting, dynamic ML risk warning, multi-source income, and Gemini 2.5 Flash coaching",
-    version="2.1.1",
+    version="2.1.2",
     lifespan=lifespan
 )
 
@@ -185,7 +186,7 @@ app.include_router(admin_router)
 def read_api_root():
     return {
         "system": "Student Financial Management & Risk Warning System (শিক্ষার্থীর অর্থ ব্যবস্থাপনা)",
-        "version": "2.1.1",
+        "version": "2.1.2",
         "status": "online",
         "docs": "/docs"
     }
@@ -1607,7 +1608,11 @@ _PRIVACY_HTML = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pockit — Privacy Policy</title>
+  <title>Pockit (Pocket Kit) — Privacy Policy</title>
+  <link rel="icon" type="image/png" href="https://pockit-backend-eppq.onrender.com/favicon.png" />
+  <link rel="canonical" href="https://pockit-backend-eppq.onrender.com/privacy" />
+  <meta name="description" content="Privacy policy and self-service data deletion guide for Pockit (Pocket Kit) — Student Financial Management App." />
+  <meta name="robots" content="index, follow" />
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #F8FAFC; color: #0F172A; margin: 0; padding: 32px 16px; line-height: 1.65; }
     .card { max-width: 760px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 32px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05); }
@@ -1667,33 +1672,43 @@ _LANDING_HTML = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pockit — Student Money, Khoroch Track &amp; Mess Meal App (Bangladesh)</title>
-  <meta name="description" content="Pockit is a free bilingual (English &amp; বাংলা) student expense tracker (খরচের হিসাব / khoroch track), mess meal calculator (মেস মিল হিসাব), bKash/Nagad budget planner, and AI financial risk coach for Bangladesh." />
-  <meta name="keywords" content="Pockit, Pockit app, Pockit APK download, student expense tracker Bangladesh, financial management app, money manager, budget app BD, mess meal calculator, bKash Nagad tracker, khoroch track app, taka hisab app, mess meal hisab, masher khoroch, poket khoroch, taka track, ছাত্রদের বাজেট অ্যাপ, খরচ ট্র্যাকার, টাকা হিসাব অ্যাপ, মেস মিল হিসাব, প্রতিদিনের খরচ" />
+  <title>Pockit (Pocket Kit) — Student Money, Khoroch Track &amp; Mess Meal App (Bangladesh)</title>
+  <link rel="icon" type="image/png" href="https://pockit-backend-eppq.onrender.com/favicon.png" />
+  <meta name="description" content="Pockit (Pocket Kit) is a free bilingual (English &amp; বাংলা) student expense tracker (খরচের হিসাব / khoroch track), mess meal calculator (মেস মিল হিসাব), bKash/Nagad budget planner, and ML financial risk coach for Bangladesh." />
+  <meta name="keywords" content="Pockit, Pocket Kit, Pockit app, Pockit APK download, student expense tracker Bangladesh, financial management app, money manager, budget app BD, mess meal calculator, bKash Nagad tracker, khoroch track app, taka hisab app, mess meal hisab, masher khoroch, poket khoroch, taka track, ছাত্রদের বাজেট অ্যাপ, খরচ ট্র্যাকার, টাকা হিসাব অ্যাপ, মেস মিল হিসাব, প্রতিদিনের খরচ" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://pockit-backend-eppq.onrender.com/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Pockit — Student Money, Khoroch Track &amp; Mess Meal Coach" />
-  <meta property="og:description" content="Free Android APK! Track daily khoroch (খরচ), mess meals, bKash/Nagad inflows, and savings goals with AI risk coaching." />
+  <meta property="og:site_name" content="Pockit (Pocket Kit)" />
+  <meta property="og:title" content="Pockit (Pocket Kit) — Student Money, Khoroch Track &amp; Mess Meal Coach" />
+  <meta property="og:description" content="Free Android APK! Track daily khoroch (খরচ), mess meals, bKash/Nagad inflows, and savings goals with ML risk coaching." />
   <meta property="og:url" content="https://pockit-backend-eppq.onrender.com/" />
+  <meta property="og:image" content="https://pockit-backend-eppq.onrender.com/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Pockit (Pocket Kit) — Student Financial Management &amp; ML Risk Coach" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Pockit — Student Money &amp; Khoroch Track App" />
-  <meta name="twitter:description" content="Free bilingual (EN/BN) student expense tracker, mess meal calculator &amp; AI financial coach for Bangladesh." />
+  <meta name="twitter:title" content="Pockit (Pocket Kit) — Student Money &amp; Khoroch Track App" />
+  <meta name="twitter:description" content="Free bilingual (EN/BN) student expense tracker, mess meal calculator &amp; ML financial risk coach for Bangladesh." />
+  <meta name="twitter:image" content="https://pockit-backend-eppq.onrender.com/og-image.png" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "Pockit — Student Money & Risk Coach",
-    "alternateName": ["Pockit App", "TakaTrack AI", "Khoroch Track BD"],
+    "name": "Pockit (Pocket Kit) — Student Money & Risk Coach",
+    "alternateName": ["Pockit App", "Pocket Kit", "Khoroch Track BD"],
+    "softwareVersion": "2.1.2",
     "operatingSystem": "Android, Web",
     "applicationCategory": "FinanceApplication",
     "inLanguage": ["en", "bn"],
+    "image": "https://pockit-backend-eppq.onrender.com/og-image.png",
     "offers": {
       "@type": "Offer",
       "price": "0",
       "priceCurrency": "BDT"
     },
-    "downloadUrl": "https://github.com/Swapnil-360/pockit-student-finance/releases/latest",
+    "downloadUrl": "https://pockit-backend-eppq.onrender.com/download",
     "installUrl": "https://github.com/Swapnil-360/pockit-student-finance/releases/latest",
     "author": {
       "@type": "Person",
@@ -1749,11 +1764,11 @@ _LANDING_HTML = """<!DOCTYPE html>
 <body>
   <main class="wrap">
     <section class="card">
-      <span class="badge">Pockit · Student Financial Intelligence</span>
+      <span class="badge">Pockit (Pocket Kit) · Student Financial Intelligence</span>
       <h1>Spend smarter. Live easier.</h1>
       <p class="sub">Bilingual (English &amp; বাংলা) student financial management, daily khoroch tracker (খরচের হিসাব), mess meal calculator (মেস মিল হিসাব), Dream Goal vault, and AI risk coach for Bangladesh.</p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="/download">Direct Download APK (v2.1.1 Free)</a>
+        <a class="btn btn-primary" href="/download">Direct Download APK (v2.1.2 Free)</a>
         <a class="btn btn-secondary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">All GitHub Releases</a>
         <a class="btn btn-secondary" href="https://github.com/Swapnil-360/pockit-student-finance">Source on GitHub</a>
       </div>
@@ -1767,8 +1782,8 @@ _LANDING_HTML = """<!DOCTYPE html>
           <p>Log daily meals with custom rates and automatic daily carry-forward to track surplus or deficit.</p>
         </div>
         <div class="feat">
-          <h2>ML Risk &amp; Gemini AI Coach</h2>
-          <p>22-feature ML risk forecasting with "Ask AI Before I Buy" simulation and daily coaching.</p>
+          <h2>ML Risk &amp; Smart Coach</h2>
+          <p>24-feature ML risk forecasting with &ldquo;Ask AI Before I Buy&rdquo; simulation and daily bilingual coaching.</p>
         </div>
       </div>
     </section>
@@ -1802,12 +1817,18 @@ def download_app_page(ref: Optional[str] = Query(None)):
     referrer = db.lookup_referrer_by_code(clean_ref) if clean_ref else None
     ref_name = (referrer or {}).get("full_name") or (referrer or {}).get("calling_name") or ""
     invite_banner = ""
+    og_title = "Download Pockit v2.1.2 (Pocket Kit) — Free Student Money &amp; Mess App"
+    og_desc = "Install Pockit Android APK free! Bilingual EN/বাংলা expense tracker, mess meal calculator, bKash/Nagad SMS parser &amp; ML financial risk coach."
+    canonical_url = "https://pockit-backend-eppq.onrender.com/download"
     if clean_ref:
-        who = ref_name if ref_name else f"Friend ({clean_ref})"
+        who = html_lib.escape(ref_name if ref_name else f"Friend ({clean_ref})")
+        safe_code = html_lib.escape(clean_ref)
+        og_title = f"Invited by {who} — Download Pockit (Pocket Kit) v2.1.2"
+        og_desc = f"Use referral code {safe_code} after installing Pockit to unlock campus rewards &amp; smart student budgeting!"
         invite_banner = (
             f'<div class="ref-box">'
             f'<strong>Invited by {who}</strong>'
-            f'<span>Use referral code <code>{clean_ref}</code> after installing Pockit to unlock campus referral rewards!</span>'
+            f'<span>Use referral code <code>{safe_code}</code> after installing Pockit to unlock campus referral rewards!</span>'
             f'</div>'
         )
     html = """<!DOCTYPE html>
@@ -1815,7 +1836,25 @@ def download_app_page(ref: Optional[str] = Query(None)):
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Download Pockit v2.1.1 — Student Money &amp; Risk Coach</title>
+  <title>__PAGE_TITLE__</title>
+  <link rel="icon" type="image/png" href="https://pockit-backend-eppq.onrender.com/favicon.png" />
+  <meta name="description" content="__OG_DESC__" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="__CANONICAL_URL__" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Pockit (Pocket Kit)" />
+  <meta property="og:title" content="__OG_TITLE__" />
+  <meta property="og:description" content="__OG_DESC__" />
+  <meta property="og:url" content="__CANONICAL_URL__" />
+  <meta property="og:image" content="https://pockit-backend-eppq.onrender.com/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Pockit (Pocket Kit) — Free Android APK for Bangladeshi University Students" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="__OG_TITLE__" />
+  <meta name="twitter:description" content="__OG_DESC__" />
+  <meta name="twitter:image" content="https://pockit-backend-eppq.onrender.com/og-image.png" />
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0B1218; color: #F8FAFC; margin: 0; padding: 32px 16px; line-height: 1.6; }
     .wrap { max-width: 560px; margin: 0 auto; }
@@ -1836,13 +1875,13 @@ def download_app_page(ref: Optional[str] = Query(None)):
 <body>
   <main class="wrap">
     <section class="card">
-      <span class="pill">Pockit v2.1.1 · Free Android APK</span>
+      <span class="pill">Pockit v2.1.2 · Free Android APK</span>
       <h1>Download Pockit</h1>
       <p class="sub">Smart student budgeting, daily khoroch tracker, mess meal calculator, bKash/Nagad SMS parser &amp; ML financial risk coach.</p>
       __INVITE_BANNER__
       <a id="apkBtn" class="btn btn-primary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">Download Latest Android APK</a>
       <a class="btn btn-secondary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">View Release Notes on GitHub</a>
-      <p class="note">After opening Pockit, it automatically updates to v2.1.1 via OTA.</p>
+      <p class="note">After opening Pockit, it automatically updates to v2.1.2 via OTA.</p>
     </section>
   </main>
   <script>
@@ -1854,13 +1893,48 @@ def download_app_page(ref: Optional[str] = Query(None)):
         if (apk && apk.browser_download_url) {
           var el = document.getElementById('apkBtn');
           el.href = apk.browser_download_url;
-          el.textContent = 'Direct Download APK (v2.1.1 Ready)';
+          el.textContent = 'Direct Download APK (v2.1.2 Ready)';
         }
       }).catch(function(){});
   </script>
 </body>
 </html>"""
-    return HTMLResponse(content=html.replace("__INVITE_BANNER__", invite_banner))
+    html = (
+        html.replace("__INVITE_BANNER__", invite_banner)
+        .replace("__PAGE_TITLE__", og_title)
+        .replace("__OG_TITLE__", og_title)
+        .replace("__OG_DESC__", og_desc)
+        .replace("__CANONICAL_URL__", canonical_url)
+    )
+    return HTMLResponse(content=html)
+
+
+_STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+@app.get("/og-image.png")
+def serve_og_image():
+    og_path = _STATIC_DIR / "og-banner.png"
+    if not og_path.exists():
+        raise HTTPException(status_code=404, detail="OG banner not found")
+    return FileResponse(
+        path=str(og_path),
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/favicon.png")
+@app.get("/favicon.ico")
+def serve_favicon():
+    fav_path = _STATIC_DIR / "favicon.png"
+    if not fav_path.exists():
+        raise HTTPException(status_code=404, detail="Favicon not found")
+    return FileResponse(
+        path=str(fav_path),
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -1870,7 +1944,18 @@ def landing_page():
 
 @app.get("/robots.txt", response_class=HTMLResponse)
 def robots_txt():
-    content = "User-agent: *\nAllow: /\nAllow: /privacy\nDisallow: /api/\nDisallow: /admin/\nSitemap: https://pockit-backend-eppq.onrender.com/sitemap.xml\n"
+    content = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Allow: /download\n"
+        "Allow: /privacy\n"
+        "Allow: /og-image.png\n"
+        "Allow: /favicon.png\n"
+        "Allow: /favicon.ico\n"
+        "Disallow: /api/\n"
+        "Disallow: /admin/\n"
+        "Sitemap: https://pockit-backend-eppq.onrender.com/sitemap.xml\n"
+    )
     return HTMLResponse(content=content, media_type="text/plain")
 
 
@@ -1878,8 +1963,24 @@ def robots_txt():
 def sitemap_xml():
     xml = """<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://pockit-backend-eppq.onrender.com/</loc><priority>1.0</priority></url>
-  <url><loc>https://pockit-backend-eppq.onrender.com/privacy</loc><priority>0.5</priority></url>
+  <url>
+    <loc>https://pockit-backend-eppq.onrender.com/</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://pockit-backend-eppq.onrender.com/download</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://pockit-backend-eppq.onrender.com/privacy</loc>
+    <lastmod>2026-11-26</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
 </urlset>"""
     return HTMLResponse(content=xml, media_type="application/xml")
 

@@ -18,6 +18,152 @@ from models import RiskDriver, RiskScoreSummary
 from train_model import ORDINAL_MAPS, normalize_dashes, train_and_save_model
 
 
+_CAT_BN_MAP = {
+    "Food": "খাবার",
+    "Transport": "যাতায়াত",
+    "Shopping": "শপিং",
+    "Entertainment": "বিনোদন",
+    "Snacks": "নাস্তা",
+    "Tea & Snacks": "চা-নাস্তা",
+    "Mobile/Data": "মোবাইল ডেটা",
+    "Personal Care": "ব্যক্তিগত খরচ",
+    "Hanging Out": "আড্ডা ও ঘোরাঘুরি",
+    "Other": "অন্যান্য",
+}
+
+
+def _compute_live_pacing_risk(
+    spendable_variable_pool: float,
+    remaining_balance: float,
+    dipping_into_savings: bool,
+    daily_safe: float,
+) -> float:
+    """Compute live cashflow pacing risk in [0.12, 0.92] from remaining variable pool."""
+    if spendable_variable_pool <= 0 or remaining_balance <= 0 or dipping_into_savings:
+        return 0.92
+    if daily_safe >= 250.0:
+        return max(0.12, 0.22 - ((daily_safe - 250.0) / 250.0) * 0.10)
+    if daily_safe >= 180.0:
+        return 0.22 + ((250.0 - daily_safe) / 70.0) * 0.10
+    if daily_safe >= 120.0:
+        return 0.34 + ((180.0 - daily_safe) / 60.0) * 0.14
+    if daily_safe >= 70.0:
+        return 0.50 + ((120.0 - daily_safe) / 50.0) * 0.18
+    return 0.70 + ((70.0 - daily_safe) / 70.0) * 0.22
+
+
+def _compute_hybrid_prob(
+    base_ml_prob: float,
+    live_pacing_risk: float,
+    day_progress: float,
+    target_savings: float,
+    dipping_into_savings: bool,
+    track_spending: int,
+    aware_score: float,
+    spendable_variable_pool: float,
+    daily_safe: float,
+) -> float:
+    """Blend survey-trained ML probability with live pacing risk and safety clamps."""
+    if day_progress < 0.23:
+        hybrid_prob = 0.50 * base_ml_prob + 0.50 * live_pacing_risk
+    elif day_progress < 0.67:
+        hybrid_prob = 0.30 * base_ml_prob + 0.70 * live_pacing_risk
+    else:
+        hybrid_prob = 0.10 * base_ml_prob + 0.90 * live_pacing_risk
+
+    if target_savings > 0 and not dipping_into_savings:
+        hybrid_prob = max(0.10, hybrid_prob - 0.05)
+
+    if int(track_spending) >= 4 or aware_score >= 3.8:
+        hybrid_prob = max(0.08, hybrid_prob - 0.06)
+
+    if not dipping_into_savings and spendable_variable_pool > 0:
+        if daily_safe >= 250.0:
+            hybrid_prob = min(0.30, hybrid_prob)
+        elif daily_safe >= 180.0:
+            hybrid_prob = min(0.42, hybrid_prob)
+        elif daily_safe >= 120.0:
+            hybrid_prob = min(0.58, hybrid_prob)
+    return hybrid_prob
+
+
+def _compute_counterfactual(
+    categories: Dict[str, float],
+    risk_pct: float,
+    awaiting_new_month_income: bool,
+    spendable_variable_pool: float,
+    remaining_balance: float,
+    days_remaining: int,
+    daily_safe: float,
+    base_ml_prob: float,
+    day_progress: float,
+    target_savings: float,
+    track_spending: int,
+    aware_score: float,
+) -> Tuple[str, str, Optional[str], float, int]:
+    """Find top controllable variable category and smallest daily BDT cut to reach Low Risk."""
+    variable_cats = [
+        (cat, float(amt))
+        for cat, amt in categories.items()
+        if cat not in ("Rent", "Mess Meal Advance", "Academic") and float(amt) > 0
+    ]
+    variable_cats.sort(key=lambda x: x[1], reverse=True)
+    top_cat, top_amt = variable_cats[0] if variable_cats else (None, 0.0)
+    top_cat_bn = _CAT_BN_MAP.get(top_cat or "", top_cat or "খুচরা খরচ")
+
+    if awaiting_new_month_income:
+        return (
+            "Add this month's allowance or tuition inflow to unlock personalized daily cut targets.",
+            "এই মাসের আয় বা টিউশন ফান্ড যোগ করলে আপনার জন্য সুনির্দিষ্ট সাশ্রয় লক্ষ্য দেখা যাবে।",
+            top_cat,
+            round(top_amt, 1),
+            0,
+        )
+
+    if risk_pct < 40.0:
+        if top_cat:
+            en = (
+                f"Already in Low Risk (<40%). Keep daily spend within ৳{int(daily_safe)}/day "
+                f"(top discretionary category: {top_cat} at ৳{int(top_amt)})."
+            )
+            bn = (
+                f"আপনি এখন নিরাপদ সীমায় (<৪০%) আছেন। দৈনিক খরচ ৳{int(daily_safe)}-এর মধ্যে রাখুন "
+                f"(সবচেয়ে বেশি খরচ: {top_cat_bn} ৳{int(top_amt)})।"
+            )
+        else:
+            en = f"Already in Low Risk (<40%). Staying under ৳{int(daily_safe)}/day preserves your month-end buffer."
+            bn = f"আপনি নিরাপদ সীমায় (<৪০%) আছেন। প্রতিদিন ৳{int(daily_safe)}-এর মধ্যে খরচ করলে মাস শেষে সঞ্চয় সুরক্ষিত থাকবে।"
+        return en, bn, top_cat, round(top_amt, 1), 0
+
+    best_cut = 500
+    best_pct = risk_pct
+    days = max(1, int(days_remaining))
+    for cut in (10, 20, 30, 40, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500):
+        sim_pool = spendable_variable_pool + cut * days
+        sim_rem = remaining_balance + cut * days
+        sim_dip = (sim_pool <= 0 or sim_rem <= 0) and (target_savings > 0)
+        sim_daily = 0.0 if (sim_pool <= 0 or sim_rem <= 0) else max(0.0, round(sim_pool / days, 1))
+        sim_live = _compute_live_pacing_risk(sim_pool, sim_rem, sim_dip, sim_daily)
+        sim_prob = _compute_hybrid_prob(
+            base_ml_prob, sim_live, day_progress, target_savings, sim_dip, track_spending, aware_score, sim_pool, sim_daily
+        )
+        sim_pct = round(min(98.0, max(5.0, sim_prob * 100)), 1)
+        best_cut = cut
+        best_pct = sim_pct
+        if sim_pct < 40.0:
+            break
+
+    cat_phrase_en = f" in {top_cat} (৳{int(top_amt)} spent)" if top_cat else ""
+    cat_phrase_bn = f" ({top_cat_bn}-এ ৳{int(top_amt)} ব্যয়)" if top_cat else ""
+    if best_pct < 40.0:
+        en = f"Trim ৳{best_cut}/day{cat_phrase_en} across the next {days} days to lower risk from {risk_pct:.1f}% down to ~{best_pct:.1f}% (Low Risk)."
+        bn = f"পরবর্তী {days} দিন প্রতিদিন ৳{best_cut} করে{cat_phrase_bn} কমালে ঝুঁকি {risk_pct:.1f}% থেকে কমে ~{best_pct:.1f}% (নিরাপদ) হবে।"
+    else:
+        en = f"Cutting ৳{best_cut}/day{cat_phrase_en} reduces projected risk to {best_pct:.1f}%, or add extra income / recalibrate target savings."
+        bn = f"প্রতিদিন ৳{best_cut}{cat_phrase_bn} কমালে ঝুঁকি {best_pct:.1f}%-এ নামবে, অথবা অতিরিক্ত আয় যোগ/সঞ্চয় সমন্বয় করুন।"
+    return en, bn, top_cat, round(top_amt, 1), best_cut
+
+
 class HybridPipelineService:
     def __init__(self):
         self.model = None
@@ -348,58 +494,15 @@ class HybridPipelineService:
         df = pd.DataFrame([row_dict])[col_order]
 
         # 5. Hybrid Risk Scoring (Demographic ML Prior + Real-Time Live Pacing)
-        # Baseline demographic prediction from trained gradient boosting model
         base_ml_prob = float(self.model.predict_proba(df)[0][1])
-
-        # Dynamic Live Pacing Risk (0.0 to 1.0)
-        # When essential living costs (rent & mess meals) are covered, evaluate safe discretionary buffer
-        if spendable_variable_pool <= 0 or remaining_balance <= 0 or dipping_into_savings:
-            # Overdrafted or exhausted variable pocket
-            live_pacing_risk = 0.92
-        elif daily_safe >= 250.0:
-            # Very generous daily buffer for tea/snacks with rent & meals prepaid: LOW RISK (12% - 22%)
-            live_pacing_risk = max(0.12, 0.22 - ((daily_safe - 250.0) / 250.0) * 0.10)
-        elif daily_safe >= 180.0:
-            # Healthy daily safe limit (22% - 32%)
-            live_pacing_risk = 0.22 + ((250.0 - daily_safe) / 70.0) * 0.10
-        elif daily_safe >= 120.0:
-            # Moderate pocket allowance (34% - 48%)
-            live_pacing_risk = 0.34 + ((180.0 - daily_safe) / 60.0) * 0.14
-        elif daily_safe >= 70.0:
-            # Tight pocket allowance (50% - 68%)
-            live_pacing_risk = 0.50 + ((120.0 - daily_safe) / 50.0) * 0.18
-        else:
-            # Critical low daily allowance (<70 Tk/day)
-            live_pacing_risk = 0.70 + ((70.0 - daily_safe) / 70.0) * 0.22
-
-        # Dynamic Weighting Schedule based on Month Progress:
-        # Day 1-7: 50% baseline ML, 50% live pacing (early month, spending patterns emerging)
-        # Day 8-20: 30% baseline ML, 70% live pacing (mid month, empirical discipline proven)
-        # Day 21+: 10% baseline ML, 90% live pacing! (late month, actual cashflow survival is empirical reality!)
-        if day_progress < 0.23:
-            hybrid_prob = 0.50 * base_ml_prob + 0.50 * live_pacing_risk
-        elif day_progress < 0.67:
-            hybrid_prob = 0.30 * base_ml_prob + 0.70 * live_pacing_risk
-        else:
-            hybrid_prob = 0.10 * base_ml_prob + 0.90 * live_pacing_risk
-
-        # If user is logging consistently or has positive savings protected, reward financial discipline
-        if target_savings > 0 and not dipping_into_savings:
-            hybrid_prob = max(0.10, hybrid_prob - 0.05)
-
-        if int(profile.get('track_spending', 3)) >= 4 or aware_score >= 3.8:
-            hybrid_prob = max(0.08, hybrid_prob - 0.06)
-
-        # Safety Clamps based on true daily safe limit:
-        # When essential living/mess costs are ring-fenced and daily pocket allowance is high,
-        # demographic survey priors must never falsely flag the user as Critical High Risk!
-        if not dipping_into_savings and spendable_variable_pool > 0:
-            if daily_safe >= 250.0:
-                hybrid_prob = min(0.30, hybrid_prob)
-            elif daily_safe >= 180.0:
-                hybrid_prob = min(0.42, hybrid_prob)
-            elif daily_safe >= 120.0:
-                hybrid_prob = min(0.58, hybrid_prob)
+        live_pacing_risk = _compute_live_pacing_risk(
+            spendable_variable_pool, remaining_balance, dipping_into_savings, daily_safe
+        )
+        track_val = int(profile.get('track_spending', 3))
+        hybrid_prob = _compute_hybrid_prob(
+            base_ml_prob, live_pacing_risk, day_progress, target_savings, dipping_into_savings,
+            track_val, aware_score, spendable_variable_pool, daily_safe
+        )
 
         if awaiting_new_month_income and monthly_allowance < fixed_baseline_total:
             if monthly_allowance <= 0:
@@ -517,13 +620,34 @@ class HybridPipelineService:
                 description_bn=f"৳{int(target_savings)} জমানোর লক্ষ্য দৈনিক খরচ থেকে সুরক্ষিত রয়েছে।"
             ))
 
+        cf_en, cf_bn, top_ctrl_cat, top_ctrl_amt, rec_cut = _compute_counterfactual(
+            categories=categories,
+            risk_pct=risk_pct,
+            awaiting_new_month_income=awaiting_new_month_income,
+            spendable_variable_pool=spendable_variable_pool,
+            remaining_balance=remaining_balance,
+            days_remaining=days_remaining,
+            daily_safe=daily_safe,
+            base_ml_prob=base_ml_prob,
+            day_progress=day_progress,
+            target_savings=target_savings,
+            track_spending=track_val,
+            aware_score=aware_score,
+        )
+
         summary = RiskScoreSummary(
             risk_score_pct=risk_pct,
             risk_tier=tier,
             risk_tier_bn=tier_bn,
             summary_warning_en=warn_en,
             summary_warning_bn=warn_bn,
-            top_drivers=drivers[:3]
+            top_drivers=drivers[:3],
+            counterfactual_en=cf_en,
+            counterfactual_bn=cf_bn,
+            top_controllable_category=top_ctrl_cat,
+            top_controllable_amount=top_ctrl_amt,
+            recommended_daily_cut=rec_cut,
+            spendable_pool=spendable_variable_pool,
         )
 
         metrics = {

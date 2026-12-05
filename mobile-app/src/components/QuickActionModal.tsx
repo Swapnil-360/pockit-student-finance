@@ -25,7 +25,16 @@ interface QuickActionModalProps {
   language: Language;
   userId?: string;
   onTransactionSaved?: () => void;
+  onQuickExpenseLogged?: (expenseId: string, label: string, amount: number) => void;
 }
+
+const INSTANT_PRESETS = [
+  { amount: 25, category: 'Food', en: 'Tea ৳25', bn: 'চা ৳২৫', noteEn: 'Tea & Snacks', noteBn: 'চা ও নাস্তা' },
+  { amount: 30, category: 'Transport', en: 'Rickshaw ৳30', bn: 'রিকশা ৳৩০', noteEn: 'Rickshaw', noteBn: 'রিকশা ভাড়া' },
+  { amount: 65, category: 'Food', en: 'Meal ৳65', bn: 'মিল ৳৬৫', noteEn: 'Campus Meal', noteBn: 'ক্যাম্পাস মিল' },
+  { amount: 20, category: 'Academic', en: 'Print ৳20', bn: 'প্রিন্ট ৳২০', noteEn: 'Print / Notes', noteBn: 'প্রিন্ট ও নোট' },
+  { amount: 49, category: 'Bills', en: 'Net ৳49', bn: 'নেট ৳৪৯', noteEn: 'Mobile Data', noteBn: 'মোবাইল ডেটা' },
+];
 
 export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   visible,
@@ -35,6 +44,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   language,
   userId,
   onTransactionSaved,
+  onQuickExpenseLogged,
 }) => {
   const { isDark, theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -43,6 +53,34 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   const [smsText, setSmsText] = useState('');
   const [overrideType, setOverrideType] = useState<'income' | 'expense' | null>(null);
   const [savingSms, setSavingSms] = useState(false);
+  const [savingPresetIdx, setSavingPresetIdx] = useState<number | null>(null);
+
+  const handleInstantPreset = async (idx: number) => {
+    if (!userId || savingPresetIdx !== null) return;
+    const preset = INSTANT_PRESETS[idx];
+    setSavingPresetIdx(idx);
+    try {
+      const label = language === 'bn' ? preset.noteBn : preset.noteEn;
+      const res = await addExpense({
+        user_id: userId,
+        amount: preset.amount,
+        category: preset.category,
+        payment_method: 'Cash',
+        note: label,
+      });
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      onTransactionSaved?.();
+      const createdId = res?.expense?.id;
+      if (createdId && !String(createdId).startsWith('offline_exp_')) {
+        onQuickExpenseLogged?.(String(createdId), label, preset.amount);
+      }
+      onClose();
+    } catch (e: any) {
+      Alert.alert(language === 'bn' ? 'ত্রুটি' : 'Error', e?.message || 'Failed to log quick preset.');
+    } finally {
+      setSavingPresetIdx(null);
+    }
+  };
 
   const parsedSms = smsText.trim().length > 4 ? parseMobileBankingSms(smsText) : null;
   const detectedType: 'income' | 'expense' = overrideType || parsedSms?.type || 'expense';
@@ -197,6 +235,48 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
               </Text>
             </TouchableOpacity>
           </View>
+
+          {/* 1-Tap Student Instant Expense Presets */}
+          {!!userId && (
+            <View style={{ marginTop: 14 }}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: theme.textMuted, marginBottom: 7 }}>
+                {language === 'bn' ? '১-ট্যাপ দ্রুত খরচ (তাৎক্ষণিক যোগ)' : '1-Tap Instant Presets (Logs Immediately)'}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                {INSTANT_PRESETS.map((p, idx) => {
+                  const busy = savingPresetIdx === idx;
+                  return (
+                    <TouchableOpacity
+                      key={p.en}
+                      disabled={savingPresetIdx !== null}
+                      onPress={() => handleInstantPreset(idx)}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        paddingHorizontal: 10,
+                        paddingVertical: 7,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: isDark ? 'rgba(244, 123, 78, 0.30)' : 'rgba(244, 123, 78, 0.25)',
+                        backgroundColor: isDark ? 'rgba(244, 123, 78, 0.12)' : '#FFF7F2',
+                      }}
+                      activeOpacity={0.78}
+                    >
+                      {busy ? (
+                        <ActivityIndicator size="small" color={theme.primary} />
+                      ) : (
+                        <Ionicons name="flash-outline" size={13} color={theme.primary} />
+                      )}
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.textPrimary }}>
+                        {language === 'bn' ? p.bn : p.en}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
 
           {/* Paste bKash / Nagad SMS Auto-Detect (Income or Expense) */}
           <View style={{ marginTop: 14 }}>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -35,6 +35,51 @@ export const RiskDetailsModal: React.FC<RiskDetailsModalProps> = ({
   const { isDark, theme } = useTheme();
   const insets = useSafeAreaInsets();
   const safeBottom = Math.max(insets.bottom, 16);
+  const [selectedCut, setSelectedCut] = useState<number>(0);
+
+  useEffect(() => {
+    if (!visible) setSelectedCut(0);
+  }, [visible]);
+
+  const cutOptions = useMemo(() => {
+    const base = [0, 30, 50, 100, 150];
+    const rec = currentRisk.recommended_daily_cut;
+    if (rec && rec > 0 && rec <= 400 && !base.includes(rec)) {
+      return [...base, rec].sort((a, b) => a - b);
+    }
+    return base;
+  }, [currentRisk.recommended_daily_cut]);
+
+  const livePacingAt = (daily: number): number => {
+    if (daily <= 0) return 0.92;
+    if (daily >= 250) return Math.max(0.12, 0.22 - ((daily - 250) / 250) * 0.1);
+    if (daily >= 180) return 0.22 + ((250 - daily) / 70) * 0.1;
+    if (daily >= 120) return 0.34 + ((180 - daily) / 60) * 0.14;
+    if (daily >= 70) return 0.5 + ((120 - daily) / 50) * 0.18;
+    return 0.7 + ((70 - daily) / 70) * 0.22;
+  };
+
+  const simDaily = Math.max(0, Math.round(dailyLimit + selectedCut));
+  const simRiskPct = useMemo(() => {
+    if (selectedCut === 0) return currentRisk.risk_score_pct;
+    const basePacing = livePacingAt(dailyLimit);
+    const newPacing = livePacingAt(simDaily);
+    const deltaPct = (newPacing - basePacing) * 70; // ~70% live pacing weight mid-month
+    let next = Math.max(5, Math.min(98, currentRisk.risk_score_pct + deltaPct));
+    if (simDaily >= 250) next = Math.min(next, 30);
+    else if (simDaily >= 180) next = Math.min(next, 42);
+    else if (simDaily >= 120) next = Math.min(next, 58);
+    return Math.round(next * 10) / 10;
+  }, [selectedCut, currentRisk.risk_score_pct, dailyLimit, simDaily]);
+
+  const simTierColor =
+    simRiskPct >= 70 ? theme.primary : simRiskPct >= 40 ? theme.riskModerate : theme.riskLow;
+  const simTierLabel =
+    simRiskPct >= 70
+      ? language === 'bn' ? 'উচ্চ ঝুঁকি' : 'HIGH RISK'
+      : simRiskPct >= 40
+      ? language === 'bn' ? 'মাঝারি ঝুঁকি' : 'MODERATE RISK'
+      : language === 'bn' ? 'কম ঝুঁকি' : 'LOW RISK';
 
   const isHighRisk = currentRisk.risk_score_pct >= 70;
   const isModRisk = currentRisk.risk_score_pct >= 40 && currentRisk.risk_score_pct < 70;
@@ -211,6 +256,111 @@ export const RiskDetailsModal: React.FC<RiskDetailsModalProps> = ({
                 })}
               </View>
             )}
+
+            {/* Counterfactual Recommendation Card */}
+            {(currentRisk.counterfactual_en || currentRisk.counterfactual_bn) && (
+              <View
+                style={[
+                  styles.simCard,
+                  {
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.10)' : '#ECFDF5',
+                    borderColor: isDark ? 'rgba(16, 185, 129, 0.30)' : '#A7F3D0',
+                  },
+                ]}
+              >
+                <View style={styles.simHeaderRow}>
+                  <View style={styles.simTitleRow}>
+                    <Ionicons name="sparkles-outline" size={17} color={theme.riskLow} />
+                    <Text style={[styles.simTitle, { color: theme.textPrimary }]}>
+                      {language === 'bn' ? 'ঝুঁকি কমানোর সহজ লক্ষ্য' : 'Actionable Recovery Target'}
+                    </Text>
+                  </View>
+                  {currentRisk.top_controllable_category && (
+                    <View style={[styles.catBadge, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF' }]}>
+                      <Text style={[styles.catBadgeText, { color: theme.textSecondary }]}>
+                        {currentRisk.top_controllable_category}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.coachingDesc, { color: theme.textPrimary }]}>
+                  {language === 'bn'
+                    ? currentRisk.counterfactual_bn || currentRisk.counterfactual_en
+                    : currentRisk.counterfactual_en || currentRisk.counterfactual_bn}
+                </Text>
+              </View>
+            )}
+
+            {/* Interactive What-If Daily Cut Simulator */}
+            <View
+              style={[
+                styles.simCard,
+                {
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F8FAFC',
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Text style={[styles.sectionHeading, { color: theme.textSecondary, marginBottom: 6 }]}>
+                {language === 'bn'
+                  ? 'হোয়াট-ইফ সিমুলেটর (প্রতিদিন কত কমাতে চান?)'
+                  : 'What-If Simulator (Test a Daily Cut)'}
+              </Text>
+              <View style={styles.cutRow}>
+                {cutOptions.map((cut) => {
+                  const active = selectedCut === cut;
+                  return (
+                    <TouchableOpacity
+                      key={cut}
+                      onPress={() => {
+                        try { Haptics.selectionAsync(); } catch {}
+                        setSelectedCut(cut);
+                      }}
+                      style={[
+                        styles.cutChip,
+                        {
+                          backgroundColor: active
+                            ? theme.primary
+                            : isDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : '#FFFFFF',
+                          borderColor: active ? theme.primary : theme.border,
+                        },
+                      ]}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.cutChipText,
+                          { color: active ? '#FFFFFF' : theme.textPrimary },
+                        ]}
+                      >
+                        {cut === 0 ? (language === 'bn' ? 'বর্তমান' : 'Now') : `-৳${cut}/d`}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={[styles.simResultRow, { borderTopColor: theme.border }]}>
+                <View style={styles.simMetricBox}>
+                  <Text style={[styles.simMetricLabel, { color: theme.textMuted }]}>
+                    {language === 'bn' ? 'সম্ভাব্য ঝুঁকি' : 'Projected Risk'}
+                  </Text>
+                  <Text style={[styles.simMetricValue, { color: simTierColor }]}>
+                    {simRiskPct.toFixed(1)}% · {simTierLabel}
+                  </Text>
+                </View>
+                <View style={styles.simMetricBox}>
+                  <Text style={[styles.simMetricLabel, { color: theme.textMuted }]}>
+                    {language === 'bn' ? 'নতুন দৈনিক সীমা' : 'New Daily Safe'}
+                  </Text>
+                  <Text style={[styles.simMetricValue, { color: theme.textPrimary }]}>
+                    ৳{simDaily}/{language === 'bn' ? 'দিন' : 'day'}
+                  </Text>
+                </View>
+              </View>
+            </View>
 
             {/* Daily Pacing Guidance */}
             <View
@@ -431,6 +581,73 @@ const styles = StyleSheet.create({
   coachingDesc: {
     fontSize: 12,
     lineHeight: 17,
+  },
+  simCard: {
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  simHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  simTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  simTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  catBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  catBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  cutRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  cutChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  cutChipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  simResultRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    paddingTop: 10,
+    gap: 10,
+  },
+  simMetricBox: {
+    flex: 1,
+  },
+  simMetricLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  simMetricValue: {
+    fontSize: 13,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   confirmBtn: {
     height: 48,

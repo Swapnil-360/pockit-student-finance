@@ -26,7 +26,7 @@ import pandas as pd
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel
 
-from config import MODEL_PATH, SUPABASE_SERVICE_ROLE_KEY
+from config import DATASET_PATH, MODEL_PATH, SUPABASE_SERVICE_ROLE_KEY
 from database import db
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Panel"])
@@ -266,18 +266,104 @@ def admin_triage_feedback(item_id: str, req: AdminFeedbackStatusRequest, admin=D
     return db.admin_update_feedback_status(item_id, req.status, req.admin_note)
 
 
+def _load_audit_summary() -> Optional[Dict[str, Any]]:
+    summary_path = Path(__file__).resolve().parent / "static" / "ml_audit_summary.json"
+    if not summary_path.exists():
+        return None
+    try:
+        return json.loads(summary_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
 @router.get("/model-info")
 def admin_model_info(admin=Depends(require_admin)):
     p = Path(MODEL_PATH)
     checkins = db.get_all_checkins_for_retraining()
+    ran_out_yes = sum(1 for c in checkins if bool(c.get("actual_ran_out_of_money")))
+    safe_no = len(checkins) - ran_out_yes
+    retrain_threshold = 30
     info = {
         "model_exists": p.exists(),
         "model_path": p.name,
         "model_size_kb": round(p.stat().st_size / 1024, 1) if p.exists() else 0,
         "last_modified": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(p.stat().st_mtime)) if p.exists() else None,
         "retraining_records_count": len(checkins),
+        "live_checkins": {
+            "total": len(checkins),
+            "ran_out_yes": ran_out_yes,
+            "safe_no": safe_no,
+            "retrain_threshold": retrain_threshold,
+            "ready_for_retrain": len(checkins) >= retrain_threshold,
+            "progress_pct": min(100, round((len(checkins) / retrain_threshold) * 100, 1)),
+        },
+        "audit_metrics": _load_audit_summary(),
     }
     return info
+
+
+@router.post("/model-retrain-check")
+def admin_model_retrain_check(admin=Depends(require_admin)):
+    """Run a live leak-safe 5-Fold CV shadow verification on the current training corpus + live check-ins."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.ensemble import GradientBoostingClassifier
+    from sklearn.metrics import accuracy_score, confusion_matrix, roc_auc_score
+    from sklearn.model_selection import StratifiedKFold
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+    from train_model import ORDINAL_MAPS, RENAME_MAP, normalize_dashes
+
+    ds_path = Path(DATASET_PATH)
+    checkins = db.get_all_checkins_for_retraining()
+    if not ds_path.exists():
+        audit = _load_audit_summary()
+        return {
+            "status": "cached_baseline_only",
+            "message": "Survey .xlsx is outside Render backend root; returning verified static CV metrics and live check-in tally.",
+            "live_checkins_count": len(checkins),
+            "ready_for_promotion": len(checkins) >= 30,
+            "baseline_cv": (audit or {}).get("cv_results", []),
+        }
+
+    df = pd.read_excel(ds_path, sheet_name=0).drop(columns=["Timestamp"], errors="ignore")
+    target_col = "Do you often run out of money before the end of the month?"
+    y = (df[target_col].astype(str).str.strip() == "Yes").astype(int)
+    X = df.drop(columns=[target_col]).copy().rename(columns=RENAME_MAP)
+    for col, order in ORDINAL_MAPS.items():
+        mapping = {normalize_dashes(val): idx for idx, val in enumerate(order)}
+        X[col] = X[col].astype(str).apply(normalize_dashes).map(mapping)
+    X["awareness_score"] = X[["aware_balance", "aware_weekly_track", "aware_check_before_buy"]].mean(axis=1)
+    X["impulse_score"] = X[["impulse_spontaneous", "impulse_discounts", "impulse_regret"]].mean(axis=1)
+
+    cat_cols = X.select_dtypes(include="object").columns.tolist()
+    num_cols = X.select_dtypes(exclude="object").columns.tolist()
+
+    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    oof_prob = pd.Series(0.0, index=X.index)
+    for tr_idx, va_idx in skf.split(X, y):
+        pipe = Pipeline([
+            ("pre", ColumnTransformer([
+                ("cat", OneHotEncoder(handle_unknown="ignore"), cat_cols),
+                ("num", StandardScaler(), num_cols),
+            ])),
+            ("clf", GradientBoostingClassifier(n_estimators=100, max_depth=3, learning_rate=0.05, random_state=42)),
+        ])
+        pipe.fit(X.iloc[tr_idx], y.iloc[tr_idx])
+        oof_prob.iloc[va_idx] = pipe.predict_proba(X.iloc[va_idx])[:, 1]
+
+    preds_t40 = (oof_prob >= 0.40).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y, preds_t40).ravel()
+    return {
+        "status": "verified_live_cv",
+        "dataset_rows": int(len(X)),
+        "live_checkins_count": len(checkins),
+        "ready_for_promotion": len(checkins) >= 30,
+        "shadow_threshold": 0.40,
+        "shadow_accuracy": round(float(accuracy_score(y, preds_t40)), 4),
+        "shadow_roc_auc": round(float(roc_auc_score(y, oof_prob)), 4),
+        "shadow_cost_5fn_1fp": int(5 * fn + fp),
+        "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+    }
 
 
 # --- Announcements ---

@@ -1,4 +1,4 @@
-# Pockit — Student Money & Financial Risk Coach
+# Pockit (Pocket Kit) — Student Money & Financial Risk Coach
 ### মাসের শেষে পকেট খালি হওয়ার আগেই সতর্ক হোন! | Get warned before your pocket runs empty!
 
 > **Keywords:** `Pockit` · `Student Expense Tracker Bangladesh` · `Mess Meal Calculator` · `bKash / Nagad Budget App` · `AI Financial Risk Coach` · `Bilingual (EN / বাংলা)`
@@ -13,9 +13,9 @@ A complete, production-grade cross-platform mobile application and intelligent b
 
 ## 📱 Download & Install (Android APK)
 
-> **Latest Version:** `v2.1.1` — **Free Direct Download (No Play Store Required)**
+> **Latest Version:** `v2.1.2` (OTA on `v2.1.0` APK) — **Free Direct Download (No Play Store Required)**
 
-1. **[Direct Download Pockit APK (`v2.1.1`)](https://pockit-backend-eppq.onrender.com/download)** *(or browse all releases on the [GitHub Releases](https://github.com/Swapnil-360/pockit-student-finance/releases/latest) page)*.
+1. **[Direct Download Pockit APK (`v2.1.2`)](https://pockit-backend-eppq.onrender.com/download)** *(or browse all releases on the [GitHub Releases](https://github.com/Swapnil-360/pockit-student-finance/releases/latest) page)*.
 2. Open the downloaded `.apk` file on your Android phone.
 3. If prompted, tap **Settings → Allow from this source** ("Install unknown apps") and tap **Install**.
 4. Launch **Pockit** — tap **"⚡ Quick Demo Mode (1-Click)"** or sign in with Google/Email to get started!
@@ -30,7 +30,7 @@ A complete, production-grade cross-platform mobile application and intelligent b
 ML Project/
 ├── backend/                              # FastAPI Python Service
 │   ├── main.py                           # API Endpoints (Auth, Ledger, AI Coach, Subscriptions)
-│   ├── pipeline_service.py               # 22-Feature Hybrid ML Pipeline & Safe-to-Spend Pacing
+│   ├── pipeline_service.py               # 24-Feature Hybrid ML Pipeline, Counterfactuals & Safe-to-Spend Pacing
 │   ├── gemini_advisor.py                 # Gemini 2.5 Flash Interactions API Coach & Simulator
 │   ├── database.py                       # SQLite Database with Thread-Safe Thread Pool
 │   ├── models.py                         # Pydantic v2 Request/Response Schemas

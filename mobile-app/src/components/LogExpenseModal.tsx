@@ -25,7 +25,7 @@ interface LogExpenseModalProps {
   onClose: () => void;
   userId: string;
   language: Language;
-  onExpenseAdded: () => void;
+  onExpenseAdded: (saved?: { id?: string; label?: string; amount?: number }) => void;
 }
 
 const CATEGORIES = [
@@ -104,7 +104,7 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
         ? `${baseNote ? `${baseNote} ` : ''}(Split ${splitCount} ways • Total ৳${num})`
         : baseNote || undefined;
 
-      await addExpense({
+      const savedRes = await addExpense({
         user_id: userId,
         amount: myShare,
         category,
@@ -133,7 +133,12 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
       try {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } catch {}
-      onExpenseAdded();
+      const createdId = savedRes?.expense?.id;
+      onExpenseAdded(
+        createdId && !String(createdId).startsWith('offline_exp_')
+          ? { id: String(createdId), label: baseNote || category, amount: myShare }
+          : undefined
+      );
       onClose();
     } catch (error) {
       Alert.alert(

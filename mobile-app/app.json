@@ -3,8 +3,8 @@
     "name": "Pockit",
     "slug": "pockit",
     "scheme": "pockit",
-    "description": "Pockit — Student Money & Financial Risk Coach",
-    "version": "2.1.1",
+    "description": "Pockit (Pocket Kit) — Student Money & Financial Risk Coach",
+    "version": "2.1.2",
     "runtimeVersion": "2.1.0",
     "updates": {
       "url": "https://u.expo.dev/e0b321f7-1d2b-4903-b8e3-96a8f025eeb4",

@@ -42,6 +42,7 @@ import {
   syncPendingOfflineActions,
   subscribeDashboardCache,
   getStudentProfile,
+  deleteExpense,
   authGoogle,
   UserData,
   DashboardData,
@@ -128,6 +129,14 @@ function AppContent() {
   const [logModalVisible, setLogModalVisible] = useState(false);
   const [incomeModalVisible, setIncomeModalVisible] = useState(false);
   const [proModalVisible, setProModalVisible] = useState(false);
+  const [undoBanner, setUndoBanner] = useState<{ id: string; label: string; amount: number } | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
+
+  useEffect(() => {
+    if (!undoBanner) return;
+    const timer = setTimeout(() => setUndoBanner(null), 6000);
+    return () => clearTimeout(timer);
+  }, [undoBanner?.id]);
 
   const t = TRANSLATIONS[language];
 
@@ -776,7 +785,63 @@ function AppContent() {
         language={language}
         userId={user.id}
         onTransactionSaved={refreshData}
+        onQuickExpenseLogged={(id, label, amount) => setUndoBanner({ id, label, amount })}
       />
+
+      {/* 6-Second Undo Quick Expense Snackbar */}
+      {undoBanner && (
+        <View
+          style={{
+            position: 'absolute',
+            bottom: Math.max(insets.bottom, 12) + (pendingOfflineCount > 0 ? 114 : 78),
+            alignSelf: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 9,
+            borderRadius: 999,
+            backgroundColor: isDark ? '#1E293B' : '#0F172A',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.12)',
+            elevation: 6,
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+          <Text style={{ fontSize: 12, fontWeight: '700', color: '#F8FAFC' }}>
+            {language === 'bn'
+              ? `৳${undoBanner.amount} ${undoBanner.label} যোগ হয়েছে`
+              : `Logged ৳${undoBanner.amount} • ${undoBanner.label}`}
+          </Text>
+          <TouchableOpacity
+            disabled={undoBusy}
+            onPress={async () => {
+              if (!user?.id || undoBusy) return;
+              setUndoBusy(true);
+              try {
+                await deleteExpense(undoBanner.id, user.id);
+                try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+                setUndoBanner(null);
+                refreshData();
+              } catch {
+                setUndoBanner(null);
+              } finally {
+                setUndoBusy(false);
+              }
+            }}
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+              borderRadius: 999,
+              backgroundColor: 'rgba(244, 123, 78, 0.22)',
+            }}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FDBA74' }}>
+              {language === 'bn' ? 'বাতিল' : 'UNDO'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Offline Queue Status Pill */}
       {pendingOfflineCount > 0 && (
@@ -819,7 +884,16 @@ function AppContent() {
         onClose={() => setLogModalVisible(false)}
         userId={user.id}
         language={language}
-        onExpenseAdded={refreshData}
+        onExpenseAdded={(saved) => {
+          refreshData();
+          if (saved?.id && saved.amount) {
+            setUndoBanner({
+              id: saved.id,
+              label: saved.label || 'Expense',
+              amount: saved.amount,
+            });
+          }
+        }}
       />
 
       {/* Global Add Income Modal */}
