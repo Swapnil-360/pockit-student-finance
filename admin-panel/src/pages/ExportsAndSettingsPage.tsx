@@ -15,6 +15,8 @@ export const ExportsAndSettingsPage: React.FC = () => {
   const [autoVersion, setAutoVersion] = useState('2.1.1');
   const [autoMode, setAutoMode] = useState<'ota' | 'apk'>('ota');
   const [autoPublishing, setAutoPublishing] = useState(false);
+  const [syncingGitHub, setSyncingGitHub] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
 
   const load = () => {
     listAnnouncements().then((res) => setAnnouncements(res.announcements || []));
@@ -33,14 +35,66 @@ export const ExportsAndSettingsPage: React.FC = () => {
     load();
   };
 
+  const compareSemver = (a: string, b: string) => {
+    const pa = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = b.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+      if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+    }
+    return 0;
+  };
+
   const handleAutoSyncGitHub = async () => {
+    setSyncingGitHub(true);
+    setSyncNote(null);
     try {
-      const res = await fetch('https://api.github.com/repos/Swapnil-360/pockit-student-finance/releases/latest');
-      if (!res.ok) return;
-      const data = await res.json();
-      const ver = String(data?.tag_name || '').replace(/^v/i, '').trim();
-      if (ver) setAutoVersion(ver);
-    } catch {}
+      const [relRes, appRes] = await Promise.allSettled([
+        fetch('https://api.github.com/repos/Swapnil-360/pockit-student-finance/releases/latest'),
+        fetch('https://raw.githubusercontent.com/Swapnil-360/pockit-student-finance/main/mobile-app/app.json'),
+      ]);
+
+      let releaseVer = '';
+      let releaseName = '';
+      let releaseBody = '';
+      if (relRes.status === 'fulfilled' && relRes.value.ok) {
+        const data = await relRes.value.json();
+        releaseVer = String(data?.tag_name || '').replace(/^v/i, '').trim();
+        releaseName = String(data?.name || '').trim();
+        releaseBody = String(data?.body || '').trim();
+      }
+
+      let appJsonVer = '';
+      if (appRes.status === 'fulfilled' && appRes.value.ok) {
+        const appData = await appRes.value.json();
+        appJsonVer = String(appData?.expo?.version || '').replace(/^v/i, '').trim();
+      }
+
+      const useOtaFromMain = Boolean(appJsonVer && (!releaseVer || compareSemver(appJsonVer, releaseVer) > 0));
+      const resolvedVer = useOtaFromMain ? appJsonVer : releaseVer || '2.1.1';
+
+      setAutoVersion(resolvedVer);
+      if (useOtaFromMain) {
+        setAutoMode('ota');
+        setTitle(`Pockit Patch v${resolvedVer} Live!`);
+        setMessage(
+          `Pockit patch v${resolvedVer} is live with Smarter New-Month Rollover, Auto bKash/Nagad SMS Income & Expense Detection, Unpaid Rent/Mess Risk Warnings, and Deduplicated Daily Risk Alerts. Open Profile -> Check for Updates to apply!`
+        );
+        setSyncNote(`Synced v${resolvedVer} (OTA from main) into Title & Message below — customize before publishing.`);
+      } else {
+        setAutoMode('apk');
+        setTitle(releaseName || `Pockit v${resolvedVer} Update Available!`);
+        setMessage(
+          releaseBody ||
+            `Pockit v${resolvedVer} is now out with Smarter New-Month Rollover, Auto bKash/Nagad SMS Parser, and Accurate Risk & Unpaid Alerts. Open Notifications or Profile -> Check for Updates to update!`
+        );
+        setSyncNote(`Synced GitHub Release v${resolvedVer} into Title & Message below — customize before publishing.`);
+      }
+    } catch {
+      setSyncNote('Could not reach GitHub. You can still edit Title & Message manually.');
+    } finally {
+      setSyncingGitHub(false);
+    }
   };
 
   const handleAutoPublishUpdate = async () => {
@@ -48,14 +102,19 @@ export const ExportsAndSettingsPage: React.FC = () => {
     setAutoPublishing(true);
     try {
       const autoTitle =
-        autoMode === 'ota'
+        title.trim() ||
+        (autoMode === 'ota'
           ? `Pockit Patch v${cleanVer} Live!`
-          : `Pockit v${cleanVer} Update Available!`;
+          : `Pockit v${cleanVer} Update Available!`);
       const autoMsg =
-        autoMode === 'ota'
+        message.trim() ||
+        (autoMode === 'ota'
           ? `Pockit patch v${cleanVer} is live with Smarter New-Month Rollover, Auto bKash/Nagad SMS Income & Expense Detection, Unpaid Rent/Mess Risk Warnings, and Deduplicated Daily Risk Alerts. Open Profile -> Check for Updates to apply!`
-          : `Pockit v${cleanVer} is now out with Smarter New-Month Rollover, Auto bKash/Nagad SMS Parser, and Accurate Risk & Unpaid Alerts. Open Notifications or Profile -> Check for Updates to update!`;
+          : `Pockit v${cleanVer} is now out with Smarter New-Month Rollover, Auto bKash/Nagad SMS Parser, and Accurate Risk & Unpaid Alerts. Open Notifications or Profile -> Check for Updates to update!`);
       await saveAnnouncement(autoTitle, autoMsg, true);
+      setTitle('');
+      setMessage('');
+      setSyncNote(null);
       load();
     } finally {
       setAutoPublishing(false);
@@ -203,11 +262,12 @@ export const ExportsAndSettingsPage: React.FC = () => {
             </select>
             <button
               type="button"
+              disabled={syncingGitHub}
               onClick={handleAutoSyncGitHub}
-              title="Fetch latest version tag from GitHub"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 cursor-pointer"
+              title="Fetch latest version, title & release notes from GitHub"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 cursor-pointer disabled:opacity-60"
             >
-              <RefreshCw className="w-3 h-3" /> GitHub
+              <RefreshCw className={`w-3 h-3 ${syncingGitHub ? 'animate-spin' : ''}`} /> {syncingGitHub ? 'Fetching...' : 'GitHub'}
             </button>
             <button
               type="button"
@@ -219,6 +279,10 @@ export const ExportsAndSettingsPage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {syncNote && (
+          <p className="text-[11px] text-sky-400 px-1">{syncNote}</p>
+        )}
 
         <form onSubmit={handlePublish} className="space-y-3 text-xs">
           <input
