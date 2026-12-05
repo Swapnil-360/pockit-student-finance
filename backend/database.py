@@ -3280,10 +3280,32 @@ class Database:
         profile = self.get_profile(user_id) or {}
         self._restore_mess_meals_from_supabase(user_id)
 
-        meal_advance_paid = float(profile.get("mess_meal_fixed", 0.0))
         estimated_meal_rate = float(profile.get("estimated_meal_rate") or 50.0)
         enable_mess = bool(profile.get("enable_mess_meals", True))
         daily_meal_count = float(profile.get("daily_meal_count") if profile.get("daily_meal_count") is not None else 1.0)
+
+        extra_settings = self._get_user_settings_from_supabase(user_id) if self.supabase else {}
+        advance_by_month = extra_settings.get("mess_advance_by_month")
+        if not isinstance(advance_by_month, dict):
+            advance_by_month = {}
+
+        if month_str in advance_by_month:
+            meal_advance_paid = float(advance_by_month[month_str])
+        elif self.has_month_rollover(user_id, month_str):
+            # Rolled-over month before user pays new meal advance: carry over prev month meal surplus/deficit (or 0)
+            prev_dt = datetime.strptime(f"{month_str}-01", "%Y-%m-%d") - timedelta(days=1)
+            prev_month = prev_dt.strftime("%Y-%m")
+            prev_adv = float(advance_by_month.get(prev_month, profile.get("mess_meal_fixed") or 0.0))
+            with self._get_connection() as conn:
+                c2 = conn.cursor()
+                c2.execute("SELECT COALESCE(SUM(meal_count), 0) FROM mess_meals WHERE user_id = ? AND date LIKE ?", (user_id, f"{prev_month}%"))
+                prev_meals = float(c2.fetchone()[0] or 0.0)
+            if prev_meals > 0:
+                meal_advance_paid = round(prev_adv - (prev_meals * estimated_meal_rate), 1)
+            else:
+                meal_advance_paid = 0.0
+        else:
+            meal_advance_paid = float(profile.get("mess_meal_fixed", 0.0))
 
         with self._get_connection() as conn:
             cursor = conn.cursor()
@@ -3416,12 +3438,21 @@ class Database:
 
     def update_mess_advance(self, user_id: str, meal_advance_paid: float) -> bool:
         self.get_profile(user_id)
+        month_str = self._dhaka_now().strftime("%Y-%m")
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("UPDATE profiles SET mess_meal_fixed = ? WHERE user_id = ?", (float(meal_advance_paid), user_id))
             conn.commit()
             updated = cursor.rowcount > 0
-        self._save_user_settings_to_supabase(user_id, {'mess_meal_fixed': float(meal_advance_paid)})
+        extra = self._get_user_settings_from_supabase(user_id) if self.supabase else {}
+        adv_map = extra.get("mess_advance_by_month")
+        if not isinstance(adv_map, dict):
+            adv_map = {}
+        adv_map[month_str] = float(meal_advance_paid)
+        self._save_user_settings_to_supabase(user_id, {
+            'mess_meal_fixed': float(meal_advance_paid),
+            'mess_advance_by_month': adv_map,
+        })
         return updated
 
     # --- STREAK LEADERBOARD, DYNAMIC OFFERS & ADMIN OPERATIONS ---

@@ -536,11 +536,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
                 if (dashboard.awaiting_new_month_income) {
                   return (
-                    <Text style={{ fontSize: 10.5, fontWeight: '600', color: theme.textSecondary, marginTop: 6 }} numberOfLines={2}>
-                      {language === 'bn'
-                        ? 'পরিবার বা কাজের টাকা পেলে আয় যোগ করুন'
-                        : 'Add income from family or work when received'}
-                    </Text>
+                    <TouchableOpacity
+                      onPress={onOpenIncomeModal}
+                      activeOpacity={0.8}
+                      style={{
+                        marginTop: 8,
+                        paddingHorizontal: 9,
+                        paddingVertical: 6,
+                        borderRadius: 10,
+                        backgroundColor: isDark ? 'rgba(244, 123, 78, 0.16)' : '#FFF7ED',
+                        borderWidth: 1,
+                        borderColor: isDark ? 'rgba(244, 123, 78, 0.35)' : '#FED7AA',
+                      }}
+                    >
+                      <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#EA580C' }} numberOfLines={3}>
+                        {language === 'bn'
+                          ? 'পকেট মানি, ভাড়া ও মেস মিল বাকি — টাকা পেলে + চাপুন'
+                          : 'Pocket money, Rent & Meal advance unpaid — tap to add income'}
+                      </Text>
+                    </TouchableOpacity>
                   );
                 }
 
