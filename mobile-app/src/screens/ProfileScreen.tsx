@@ -224,7 +224,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     !baselineSynced ||
     Boolean(liveDashboard?.awaiting_new_month_income) ||
     needsRollover ||
-    (liveDashboard !== null && liveDashboard.total_income_added === 0 && (liveDashboard.monthly_allowance ?? 0) === 0);
+    (liveDashboard !== null && liveDashboard.total_income_added === 0 && (liveDashboard.monthly_allowance ?? 0) === 0) ||
+    (liveDashboard !== null &&
+      (profile?.monthly_allowance_fixed ?? 0) > 0 &&
+      (liveDashboard.monthly_allowance ?? 0) < (profile?.monthly_allowance_fixed ?? 0) &&
+      (liveDashboard.fixed_obligations_spent ?? 0) === 0);
 
   const openBudgetModal = () => {
     if (awaitingIncome) {
@@ -808,8 +812,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             >
               <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '600', color: theme.textPrimary, lineHeight: 16 }}>
                 {language === 'bn'
-                  ? 'নতুন মাসের আয়, ভাড়া বা মেস মিল এখনো আপডেট হয়নি। সেট করতে ট্যাপ করুন।'
-                  : 'This month\'s funds, rent, and meal advance are not set yet. Tap to update.'}
+                  ? 'এই মাসের আয়, ভাড়া ও মেস মিল এখনো আপডেট হয়নি — টাকা পাওয়ার পর এগুলো আপডেট বা নিশ্চিত করুন।'
+                  : 'Not updated for this month yet — please update or confirm your funds, rent, and meal advance after receiving this month\'s money.'}
               </Text>
               <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#F47B4E' }}>
                 {language === 'bn' ? 'আপডেট' : 'Update'}
@@ -835,7 +839,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 {language === 'bn' ? 'সিট / মেস ভাড়া' : 'Fixed Rent'}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#F43F5E', marginTop: 2 }}>
-                ৳ {(awaitingIncome ? 0 : (profile?.monthly_rent_fixed ?? 0)).toLocaleString()}
+                ৳ {Math.round(awaitingIncome ? (liveDashboard?.category_breakdown?.['Rent'] ?? 0) : (profile?.monthly_rent_fixed ?? 0)).toLocaleString()}
               </Text>
             </View>
 
@@ -853,7 +857,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 {language === 'bn' ? 'সেমিস্টার ফি কিস্তি' : 'Semester Fee Reserve'}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#38BDF8', marginTop: 2 }}>
-                ৳ {(awaitingIncome ? 0 : (profile?.academic_fee_fixed ?? 0)).toLocaleString()}
+                ৳ {Math.round(awaitingIncome ? (liveDashboard?.category_breakdown?.['Academic'] ?? 0) : (profile?.academic_fee_fixed ?? 0)).toLocaleString()}
               </Text>
             </View>
 
