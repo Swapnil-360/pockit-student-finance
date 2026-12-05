@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Flame, Crown, Plus, Trash2, Check, XCircle, Trophy, Search } from 'lucide-react';
+import { Flame, Crown, Plus, Trash2, Check, XCircle, Trophy, Search, Share2, Gift } from 'lucide-react';
 import {
   getStreakLeaderboardAdmin,
+  getReferralsAdmin,
+  setUserPro,
   listOffers,
   upsertOffer,
   deleteOffer,
@@ -11,6 +13,7 @@ import {
 
 export const StreakChallengePage: React.FC = () => {
   const [lb, setLb] = useState<any>(null);
+  const [refReport, setRefReport] = useState<any>(null);
   const [offers, setOffers] = useState<any[]>([]);
   const [apps, setApps] = useState<any[]>([]);
   const [title, setTitle] = useState('');
@@ -22,6 +25,7 @@ export const StreakChallengePage: React.FC = () => {
 
   const load = () => {
     getStreakLeaderboardAdmin().then(setLb);
+    getReferralsAdmin().then(setRefReport).catch(() => {});
     listOffers().then((res) => setOffers(res.offers || []));
     listOfferApplications().then((res) => setApps(res.applications || []));
   };
@@ -274,6 +278,94 @@ export const StreakChallengePage: React.FC = () => {
                   </span>
                 </div>
               ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Referral Program Tracking & Offer Rewards */}
+      <div className="bg-[#1A1D21] border border-white/8 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Share2 className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-slate-100">
+              Referral Program Tracking ({refReport?.total_referrals ?? 0} Referrals)
+            </h2>
+          </div>
+          <span className="text-xs text-slate-400">
+            Track "Referred by User" joins and grant Pro rewards
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+          {/* Top Referrers */}
+          <div className="space-y-2">
+            <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+              Top Referrers
+            </p>
+            {(refReport?.top_referrers || []).length === 0 ? (
+              <div className="bg-[#121417] border border-white/8 rounded-xl p-4 text-slate-400">
+                No friend referrals tracked yet.
+              </div>
+            ) : (
+              (refReport?.top_referrers || []).map((r: any) => (
+                <div
+                  key={r.user_id}
+                  className="flex items-center justify-between bg-[#121417] border border-white/8 rounded-xl px-3.5 py-2.5 gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-100 truncate">
+                      {r.full_name}{' '}
+                      <span className="text-emerald-400 font-bold">({r.referral_count} invited)</span>
+                    </p>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      {r.email} • <code>{r.referral_code}</code>
+                    </p>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      await setUserPro(r.user_id, true, 30);
+                      load();
+                      alert(`Granted 30-day Pro referral offer to ${r.full_name}!`);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F47B4E]/15 text-[#F47B4E] font-semibold shrink-0 cursor-pointer hover:bg-[#F47B4E]/25"
+                  >
+                    <Gift className="w-3.5 h-3.5" /> {r.is_pro ? '+30d Pro' : 'Grant Pro Offer'}
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Referred By Log */}
+          <div className="space-y-2">
+            <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+              Recent "Referred by" Signups
+            </p>
+            {(refReport?.referrals || []).length === 0 ? (
+              <div className="bg-[#121417] border border-white/8 rounded-xl p-4 text-slate-400">
+                When students enter a friend's code or download via referral link, they appear here.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {(refReport?.referrals || []).map((item: any) => (
+                  <div
+                    key={item.student_id}
+                    className="flex items-center justify-between bg-[#121417] border border-white/8 rounded-xl px-3.5 py-2.5 gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-100 truncate">{item.student_name}</p>
+                      <p className="text-[11px] text-slate-400 truncate">{item.student_email}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold">
+                        Referred by {item.referred_by_name}
+                      </span>
+                      <p className="text-[10px] text-slate-500 mt-0.5">{item.referred_by_code}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

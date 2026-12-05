@@ -19,6 +19,7 @@ class UserRegisterRequest(BaseModel):
     email: str = Field(..., description="Student email address")
     password: str = Field(..., min_length=6, description="Password (at least 6 characters)")
     full_name: str = Field(..., min_length=2, description="Student full name")
+    referral_code: Optional[str] = Field(None, description="Optional friend referral code")
 
 
 class UserLoginRequest(BaseModel):
@@ -43,6 +44,11 @@ class GoogleAuthRequest(BaseModel):
     full_name: str
     avatar_url: Optional[str] = None
     google_id: Optional[str] = None
+    referral_code: Optional[str] = None
+
+
+class ApplyReferralRequest(BaseModel):
+    referral_code: str = Field(..., min_length=3, max_length=40)
 
 
 class UpdateProfileRequest(BaseModel):

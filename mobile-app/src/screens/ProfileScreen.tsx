@@ -14,6 +14,7 @@ import {
   Platform,
   StatusBar,
   Linking,
+  Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
@@ -43,6 +44,9 @@ import {
   getCachedDashboard,
   fetchRolloverStatus,
   fetchMessSummary,
+  fetchReferralInfo,
+  applyReferralCode,
+  ReferralInfo,
   DashboardData,
   UserData,
 } from '../services/api';
@@ -144,6 +148,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [needsRollover, setNeedsRollover] = useState(false);
   const [liveMessAdvance, setLiveMessAdvance] = useState<number | null>(null);
   const [baselineSynced, setBaselineSynced] = useState(false);
+  const [referralInfo, setReferralInfo] = useState<ReferralInfo | null>(null);
+  const [friendCodeInput, setFriendCodeInput] = useState('');
+  const [applyingReferral, setApplyingReferral] = useState(false);
 
   // Account Management State
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -188,7 +195,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       fetchDashboard(user.id),
       fetchRolloverStatus(user.id),
       fetchMessSummary(user.id),
-    ]).then(([dashRes, rolloverRes, messRes]) => {
+      fetchReferralInfo(user.id),
+    ]).then(([dashRes, rolloverRes, messRes, refRes]) => {
       if (!active) return;
       if (dashRes.status === 'fulfilled' && dashRes.value) {
         setLiveDashboard(dashRes.value);
@@ -198,6 +206,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       }
       if (messRes.status === 'fulfilled' && messRes.value) {
         setLiveMessAdvance(messRes.value.meal_advance_paid ?? 0);
+      }
+      if (refRes.status === 'fulfilled' && refRes.value) {
+        setReferralInfo(refRes.value);
       }
       setBaselineSynced(true);
     });
@@ -253,6 +264,55 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     const hour12 = h % 12 === 0 ? 12 : h % 12;
     const minStr = m < 10 ? `0${m}` : `${m}`;
     return `${hour12}:${minStr} ${period}`;
+  };
+
+  const handleShareReferralLink = async () => {
+    try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
+    const code = referralInfo?.referral_code || `PKT-${user.id.slice(0, 4).toUpperCase()}`;
+    const shareUrl = referralInfo?.share_url || `https://pockit-backend-eppq.onrender.com/download?ref=${code}`;
+    const directApk = referralInfo?.direct_download_url || 'https://github.com/Swapnil-360/pockit-student-finance/releases/latest';
+    const senderName = getCallingName(currentUser.calling_name || currentUser.full_name) || 'your friend';
+    const text =
+      language === 'bn'
+        ? `আমি Pockit (v2.1.1) দিয়ে প্রতিদিনের খরচ, মেস মিল এবং বিকাশ/নগদ হিসাব রাখি!\n\nডিরেক্ট অ্যাপ ডাউনলোড লিংক:\n${shareUrl}\n\nগিটহাব সরাসরি APK:\n${directApk}\n\nসাইন-আপ করার সময় আমার রেফারেল কোড ব্যবহার করো: ${code} (Invited by ${senderName})`
+        : `Track daily student expenses, mess meals & bKash/Nagad inflows with Pockit (v2.1.1)!\n\nDirect Download Link:\n${shareUrl}\n\nGitHub APK Release:\n${directApk}\n\nUse my referral code: ${code} (Referred by ${senderName})`;
+    try {
+      await Share.share({
+        message: text,
+        url: shareUrl,
+        title: language === 'bn' ? 'Pockit ডাউনলোড ও রেফার করুন' : 'Download Pockit & Join with My Referral',
+      });
+    } catch {
+      Alert.alert('Share Link', shareUrl);
+    }
+  };
+
+  const handleApplyFriendReferral = async () => {
+    const clean = friendCodeInput.trim().toUpperCase();
+    if (!clean) {
+      Alert.alert(
+        language === 'bn' ? 'কোড দিন' : 'Enter Code',
+        language === 'bn' ? 'দয়া করে বন্ধুর রেফারেল কোড লিখুন।' : 'Please enter your friend\'s referral code.'
+      );
+      return;
+    }
+    setApplyingReferral(true);
+    try {
+      const res = await applyReferralCode(currentUser.id, clean);
+      setFriendCodeInput('');
+      const refreshed = await fetchReferralInfo(currentUser.id);
+      if (refreshed) setReferralInfo(refreshed);
+      Alert.alert(
+        language === 'bn' ? 'সফল হয়েছে' : 'Referral Linked',
+        language === 'bn'
+          ? `আপনাকে ${res.referred_by_name || clean} রেফার করেছেন — প্রোফাইলে যুক্ত হয়েছে।`
+          : `Linked! Referred by ${res.referred_by_name || clean}.`
+      );
+    } catch (e: any) {
+      Alert.alert('Referral Error', e.message || 'Could not apply referral code');
+    } finally {
+      setApplyingReferral(false);
+    }
   };
 
   const handleCheckForUpdates = async () => {
@@ -912,6 +972,126 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
           </TouchableOpacity>
+        </GlassCard>
+
+        {/* 2.5. Refer a Friend & Direct Download Share Card */}
+        <GlassCard style={styles.sectionCard}>
+          <View style={styles.cardHeaderRow}>
+            <View style={[styles.iconBox, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+              <Ionicons name="share-social-outline" size={18} color="#10B981" />
+            </View>
+            <View style={styles.headerTextCol}>
+              <Text style={[styles.itemTitle, { color: theme.textPrimary }]}>
+                {language === 'bn' ? 'বন্ধুকে রেফার ও সরাসরি ডাউনলোড' : 'Refer a Friend & Direct Download'}
+              </Text>
+              <Text style={[styles.itemSub, { color: theme.textSecondary }]}>
+                {language === 'bn'
+                  ? 'সরাসরি ডাউনলোড লিংক শেয়ার করুন এবং রেফারেল বোনাস পান'
+                  : 'Share direct APK download link & earn referral offers'}
+              </Text>
+            </View>
+            <View
+              style={{
+                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+                paddingHorizontal: 9,
+                paddingVertical: 4,
+                borderRadius: 999,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#10B981' }}>
+                {`${referralInfo?.referral_count ?? 0} ${language === 'bn' ? 'জয়েন' : 'joined'}`}
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={{
+              marginTop: 12,
+              backgroundColor: theme.surfaceSubtle,
+              borderColor: theme.border,
+              borderWidth: 1,
+              borderRadius: 12,
+              padding: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 10.5, color: theme.textMuted, fontWeight: '600' }}>
+                {language === 'bn' ? 'আপনার রেফারেল কোড' : 'YOUR REFERRAL CODE'}
+              </Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: theme.textPrimary, marginTop: 2, letterSpacing: 0.6 }}>
+                {referralInfo?.referral_code || `PKT-${user.id.slice(0, 4).toUpperCase()}`}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={handleShareReferralLink}
+              activeOpacity={0.85}
+              style={{
+                backgroundColor: '#10B981',
+                paddingHorizontal: 13,
+                paddingVertical: 9,
+                borderRadius: 10,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Ionicons name="paper-plane-outline" size={14} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                {language === 'bn' ? 'লিংক শেয়ার করুন' : 'Share Link'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {referralInfo?.referred_by_name ? (
+            <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+              <Text style={{ fontSize: 11.5, color: theme.textSecondary }}>
+                {language === 'bn'
+                  ? `রেফার করেছেন: ${referralInfo.referred_by_name} (${referralInfo.referred_by_code || ''})`
+                  : `Referred by ${referralInfo.referred_by_name} (${referralInfo.referred_by_code || ''})`}
+              </Text>
+            </View>
+          ) : (
+            <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TextInput
+                value={friendCodeInput}
+                onChangeText={setFriendCodeInput}
+                placeholder={language === 'bn' ? 'বন্ধুর কোড (যেমন PKT-...)' : "Have a friend's code? (PKT-...)"}
+                placeholderTextColor={theme.textMuted}
+                autoCapitalize="characters"
+                style={{
+                  flex: 1,
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                  borderWidth: 1,
+                  borderRadius: 10,
+                  paddingHorizontal: 11,
+                  paddingVertical: 7,
+                  fontSize: 12,
+                  color: theme.textPrimary,
+                }}
+              />
+              <TouchableOpacity
+                onPress={handleApplyFriendReferral}
+                disabled={applyingReferral}
+                activeOpacity={0.8}
+                style={{
+                  backgroundColor: theme.primary,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                  {applyingReferral ? '...' : language === 'bn' ? 'যুক্ত করুন' : 'Apply'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </GlassCard>
 
         {/* 3. App Preferences (Consolidated Grouped Card) */}

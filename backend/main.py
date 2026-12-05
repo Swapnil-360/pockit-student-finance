@@ -37,6 +37,7 @@ from models import (
     UserRegisterRequest,
     UserLoginRequest,
     GoogleAuthRequest,
+    ApplyReferralRequest,
     UpdateProfileRequest,
     BudgetBaselineUpdateRequest,
     UpdateTargetSavingsRequest,
@@ -154,7 +155,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Student Financial Management & Risk Warning API",
     description="FastAPI service for student budgeting, dynamic ML risk warning, multi-source income, and Gemini 2.5 Flash coaching",
-    version="2.1.0",
+    version="2.1.1",
     lifespan=lifespan
 )
 
@@ -184,7 +185,7 @@ app.include_router(admin_router)
 def read_api_root():
     return {
         "system": "Student Financial Management & Risk Warning System (শিক্ষার্থীর অর্থ ব্যবস্থাপনা)",
-        "version": "2.1.0",
+        "version": "2.1.1",
         "status": "online",
         "docs": "/docs"
     }
@@ -430,6 +431,12 @@ def get_schema_options():
 def register_user(req: UserRegisterRequest):
     try:
         user = db.create_user(req.email, req.password, req.full_name)
+        db.get_or_create_referral_code(user['id'], user['full_name'])
+        if req.referral_code:
+            try:
+                db.apply_referral_code(user['id'], req.referral_code)
+            except Exception:
+                pass
         token = create_user_token(user['id'])
         pro_info = db.check_pro_status(user['id'])
         return AuthResponse(
@@ -485,6 +492,12 @@ def login_user(req: UserLoginRequest):
 def google_sign_in(req: GoogleAuthRequest):
     """Sign In / Sign Up using Google account with avatar and name."""
     user = db.google_auth(req.email, req.full_name, req.avatar_url)
+    db.get_or_create_referral_code(user['id'], user['full_name'])
+    if req.referral_code:
+        try:
+            db.apply_referral_code(user['id'], req.referral_code)
+        except Exception:
+            pass
     profile = db.get_profile(user['id'])
     token = create_user_token(user['id'])
     pro_info = db.check_pro_status(user['id'])
@@ -1740,7 +1753,7 @@ _LANDING_HTML = """<!DOCTYPE html>
       <h1>Spend smarter. Live easier.</h1>
       <p class="sub">Bilingual (English &amp; বাংলা) student financial management, daily khoroch tracker (খরচের হিসাব), mess meal calculator (মেস মিল হিসাব), Dream Goal vault, and AI risk coach for Bangladesh.</p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest/download/pockit-v2.1.0.apk">Direct Download APK (v2.1.0 Free)</a>
+        <a class="btn btn-primary" href="/download">Direct Download APK (v2.1.1 Free)</a>
         <a class="btn btn-secondary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">All GitHub Releases</a>
         <a class="btn btn-secondary" href="https://github.com/Swapnil-360/pockit-student-finance">Source on GitHub</a>
       </div>
@@ -1767,6 +1780,87 @@ _LANDING_HTML = """<!DOCTYPE html>
   </main>
 </body>
 </html>"""
+
+
+@app.get("/api/user/{user_id}/referral")
+def get_user_referral(user_id: str):
+    return db.get_user_referral_summary(user_id)
+
+
+@app.post("/api/user/{user_id}/apply-referral")
+def apply_user_referral(user_id: str, req: ApplyReferralRequest):
+    try:
+        res = db.apply_referral_code(user_id, req.referral_code)
+        return res
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@app.get("/download", response_class=HTMLResponse)
+def download_app_page(ref: Optional[str] = Query(None)):
+    clean_ref = "".join(ch for ch in (ref or "").strip().upper() if ch.isalnum() or ch == "-")
+    referrer = db.lookup_referrer_by_code(clean_ref) if clean_ref else None
+    ref_name = (referrer or {}).get("full_name") or (referrer or {}).get("calling_name") or ""
+    invite_banner = ""
+    if clean_ref:
+        who = ref_name if ref_name else f"Friend ({clean_ref})"
+        invite_banner = (
+            f'<div class="ref-box">'
+            f'<strong>Invited by {who}</strong>'
+            f'<span>Use referral code <code>{clean_ref}</code> after installing Pockit to unlock campus referral rewards!</span>'
+            f'</div>'
+        )
+    html = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Download Pockit v2.1.1 — Student Money &amp; Risk Coach</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0B1218; color: #F8FAFC; margin: 0; padding: 32px 16px; line-height: 1.6; }
+    .wrap { max-width: 560px; margin: 0 auto; }
+    .card { background: #121A22; border: 1px solid rgba(255,255,255,0.08); border-radius: 22px; padding: 28px; }
+    .pill { display: inline-block; background: rgba(16,185,129,0.16); color: #34D399; font-weight: 700; font-size: 12px; padding: 4px 12px; border-radius: 999px; }
+    h1 { font-size: 26px; margin: 12px 0 6px; }
+    .sub { color: #94A3B8; font-size: 14px; margin-bottom: 18px; }
+    .ref-box { background: rgba(244,123,78,0.12); border: 1px solid rgba(244,123,78,0.35); border-radius: 14px; padding: 14px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 4px; }
+    .ref-box strong { color: #FDBA74; font-size: 14px; }
+    .ref-box span { color: #E2E8F0; font-size: 13px; }
+    .ref-box code { background: rgba(0,0,0,0.35); padding: 2px 7px; border-radius: 6px; color: #FFFFFF; font-weight: 700; }
+    .btn { display: block; text-align: center; padding: 13px 18px; border-radius: 12px; font-weight: 700; text-decoration: none; font-size: 14px; margin-bottom: 10px; cursor: pointer; border: none; width: 100%; box-sizing: border-box; }
+    .btn-primary { background: #10B981; color: #052E16; }
+    .btn-secondary { background: rgba(255,255,255,0.06); color: #F8FAFC; border: 1px solid rgba(255,255,255,0.12); }
+    .note { font-size: 12px; color: #64748B; margin-top: 10px; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <span class="pill">Pockit v2.1.1 · Free Android APK</span>
+      <h1>Download Pockit</h1>
+      <p class="sub">Smart student budgeting, daily khoroch tracker, mess meal calculator, bKash/Nagad SMS parser &amp; ML financial risk coach.</p>
+      __INVITE_BANNER__
+      <a id="apkBtn" class="btn btn-primary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">Download Latest Android APK</a>
+      <a class="btn btn-secondary" href="https://github.com/Swapnil-360/pockit-student-finance/releases/latest">View Release Notes on GitHub</a>
+      <p class="note">After opening Pockit, it automatically updates to v2.1.1 via OTA.</p>
+    </section>
+  </main>
+  <script>
+    fetch('https://api.github.com/repos/Swapnil-360/pockit-student-finance/releases/latest')
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if (!d || !Array.isArray(d.assets)) return;
+        var apk = d.assets.find(function(a){ return (a.name || '').toLowerCase().endsWith('.apk'); });
+        if (apk && apk.browser_download_url) {
+          var el = document.getElementById('apkBtn');
+          el.href = apk.browser_download_url;
+          el.textContent = 'Direct Download APK (v2.1.1 Ready)';
+        }
+      }).catch(function(){});
+  </script>
+</body>
+</html>"""
+    return HTMLResponse(content=html.replace("__INVITE_BANNER__", invite_banner))
 
 
 @app.get("/", response_class=HTMLResponse)

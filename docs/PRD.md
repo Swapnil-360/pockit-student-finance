@@ -1,7 +1,7 @@
 c# Product Requirements Document (PRD) — Pockit
 ### Student Money & Risk Coach (মাসের শেষে পকেট খালি হওয়ার আগেই সতর্ক হোন!)
 
-**Version:** 2.1.0 (Living Document)  
+**Version:** 2.1.1 (Living Document)  
 **Status:** Production Ready  
 **Target Audience:** University Students in Bangladesh (Public, Private, National University)  
 **Platforms:** Android (Google Play Store), iOS (App Store), Web (PWA)  

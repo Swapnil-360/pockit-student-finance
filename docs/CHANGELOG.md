@@ -4,6 +4,22 @@ All notable changes to the **Pockit** platform are documented in this file in re
 
 ---
 
+## [2.1.1] — 2026-12-05
+
+### New-Month Carryover Accuracy, SMS Income/Expense Auto-Parser, Refer a Friend & Notification Hardening
+- **New-Month Rollover & Unpaid Obligations (`backend/database.py`, `backend/pipeline_service.py`, `ProfileScreen.tsx`, `HomeScreen.tsx`):**
+  - Fixed Three-Bucket carryover calculations, introduced `awaiting_new_month_income` state so unpaid Rent/Mess obligations show clearly (`৳0` / carryover) until this month's income is logged, and elevated risk score when obligations remain unfunded.
+  - Made Mess Meal Advance per-month (`mess_advance_by_month`) instead of leaking prior months' advance amounts.
+- **Quick Add & bKash/Nagad SMS Auto-Detection (`QuickActionModal.tsx`, `mobile-app/src/services/api.ts`):**
+  - Added auto-detection for bKash/Nagad SMS messages inside Quick Add so pasted transaction SMS messages auto-classify as Income or Expense.
+  - Fixed Web `AbortError: signal is aborted without reason` in `fetchWithTimeout`.
+- **Refer a Friend & Direct Download Sharing (`backend/main.py`, `backend/admin_routes.py`, `ProfileScreen.tsx`, `AuthScreen.tsx`, `UsersPage.tsx`, `StreakChallengePage.tsx`):**
+  - Added unique referral codes (`PKT-...`), `/download?ref=...` invite landing page, in-app **Refer a Friend & Direct Download** sharing, and Admin Panel `"Referred by"` tracking + 1-click Pro referral reward grants.
+- **Notifications & OTA Polish (`NotificationsModal.tsx`, `notifications.ts`, `appUpdater.ts`, `ExportsAndSettingsPage.tsx`):**
+  - Deduplicated daily High Risk push alerts (`<= 1/day`), added bilingual **What's New in v2.1.1** release notes, improved OTA pending-restart tracking, and updated Admin Auto App Update Broadcaster to fetch release titles & bodies for customization.
+
+---
+
 ## [2.1.0] — 2026-11-28
 
 ### New-Month Rollover, Quick Presets, 7-Day Chart, App-Matched Guide & Security Hardening

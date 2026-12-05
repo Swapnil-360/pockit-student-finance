@@ -110,19 +110,20 @@ export const UsersPage: React.FC = () => {
               <th className="py-3.5 px-4">Tier</th>
               <th className="py-3.5 px-4">Streak</th>
               <th className="py-3.5 px-4">Budget / Rent</th>
+              <th className="py-3.5 px-4">Referral Tracking</th>
               <th className="py-3.5 px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
             {loading ? (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-slate-400">
+                <td colSpan={6} className="py-8 text-center text-slate-400">
                   Loading users...
                 </td>
               </tr>
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-slate-400">
+                <td colSpan={6} className="py-8 text-center text-slate-400">
                   No users matched your filter.
                 </td>
               </tr>
@@ -155,6 +156,25 @@ export const UsersPage: React.FC = () => {
                   </td>
                   <td className="py-3 px-4 text-slate-300">
                     ৳{(u.monthly_allowance || 0).toLocaleString()} / ৳{(u.monthly_rent || 0).toLocaleString()}
+                  </td>
+                  <td className="py-3 px-4">
+                    <div className="space-y-1">
+                      {u.referred_by_name ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold">
+                          Referred by {u.referred_by_name}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">Direct / Organic</span>
+                      )}
+                      <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                        <code className="text-slate-300">{u.referral_code || '-'}</code>
+                        {(u.referral_count || 0) > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 font-semibold">
+                            {u.referral_count} invited
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </td>
                   <td className="py-3 px-4 text-right space-x-2">
                     <button
@@ -243,6 +263,11 @@ export const UsersPage: React.FC = () => {
                 <span>Savings: ৳{selected.profile?.target_savings ?? 0}</span>
                 <span>Living: {selected.profile?.where_you_live || '-'}</span>
                 <span>University: {selected.profile?.university_type || '-'}</span>
+                <span>Referral Code: {selected.user?.referral_code || '-'}</span>
+                <span>Friends Invited: {selected.user?.referral_count ?? 0}</span>
+                <span className="col-span-2 text-emerald-400">
+                  Referred By: {selected.user?.referred_by_name ? `${selected.user.referred_by_name} (${selected.user.referred_by_code || ''})` : 'Direct Sign-up'}
+                </span>
               </div>
             </div>
 

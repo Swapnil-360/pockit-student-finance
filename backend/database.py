@@ -186,6 +186,11 @@ class Database:
                 ("daily_coach_queries_date", "TEXT DEFAULT NULL"),
                 ("on_track_streak", "INTEGER DEFAULT 0"),
                 ("last_streak_date", "TEXT DEFAULT NULL"),
+                ("referral_code", "TEXT DEFAULT NULL"),
+                ("referred_by_user_id", "TEXT DEFAULT NULL"),
+                ("referred_by_code", "TEXT DEFAULT NULL"),
+                ("referred_by_name", "TEXT DEFAULT NULL"),
+                ("referred_at", "TEXT DEFAULT NULL"),
             ]:
                 try:
                     cursor.execute(f"ALTER TABLE users ADD COLUMN {col} {col_type}")
@@ -3727,6 +3732,11 @@ class Database:
                     "longest_streak": int(d.get("on_track_streak") or 0),
                     "last_streak_date": d.get("last_streak_date"),
                     "created_at": d.get("created_at"),
+                    "referral_code": d.get("referral_code") or self._build_referral_code(d["id"], d.get("full_name", "")),
+                    "referred_by_user_id": d.get("referred_by_user_id"),
+                    "referred_by_code": d.get("referred_by_code"),
+                    "referred_by_name": d.get("referred_by_name"),
+                    "referred_at": d.get("referred_at"),
                 }
 
         # 2. Supabase Auth + Profiles + Settings
@@ -3792,9 +3802,26 @@ class Database:
                         "target_savings": float(prof.get("target_savings") or existing.get("target_savings") or 0),
                         "university_type": prof.get("university_type") or existing.get("university_type"),
                         "where_you_live": prof.get("where_you_live") or existing.get("where_you_live"),
+                        "referral_code": ext.get("referral_code") or existing.get("referral_code") or self._build_referral_code(
+                            uid,
+                            meta.get("full_name") or existing.get("full_name") or (su.email.split("@")[0] if su.email else "Student"),
+                        ),
+                        "referred_by_user_id": ext.get("referred_by_user_id") or existing.get("referred_by_user_id"),
+                        "referred_by_code": ext.get("referred_by_code") or existing.get("referred_by_code"),
+                        "referred_by_name": ext.get("referred_by_name") or existing.get("referred_by_name"),
+                        "referred_at": ext.get("referred_at") or existing.get("referred_at"),
                     }
             except Exception as e:
                 print(f"[Supabase sync notice] admin_list_all_users: {e}")
+
+        # Compute live referral_count for each user
+        ref_counts: Dict[str, int] = {}
+        for u in users_map.values():
+            ref_uid = u.get("referred_by_user_id")
+            if ref_uid:
+                ref_counts[ref_uid] = ref_counts.get(ref_uid, 0) + 1
+        for u in users_map.values():
+            u["referral_count"] = ref_counts.get(u["id"], 0)
 
         result = list(users_map.values())
         q = search.strip().lower()
@@ -4228,6 +4255,173 @@ class Database:
             "category_breakdown": [{"category": k, "amount": v} for k, v in sorted(category_totals.items(), key=lambda x: x[1], reverse=True)],
         }
 
+
+
+    def _build_referral_code(self, user_id: str, full_name: str = "") -> str:
+        """Generates a deterministic, user-friendly referral code (e.g. PKT-SWAP-4F2A)."""
+        alpha = "".join(ch for ch in (full_name or "USER").upper() if ch.isalnum())[:4] or "USER"
+        digest = hashlib.sha256(str(user_id).encode("utf-8")).hexdigest()[:4].upper()
+        return f"PKT-{alpha}-{digest}"
+
+    def get_or_create_referral_code(self, user_id: str, full_name: str = "") -> str:
+        sb_uid = self._to_uuid(user_id)
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT full_name, referral_code FROM users WHERE id IN (?, ?)", (user_id, sb_uid))
+            row = cursor.fetchone()
+            if row and row["referral_code"]:
+                return str(row["referral_code"])
+            resolved_name = full_name or (row["full_name"] if row else "")
+        ext = self._get_user_settings_from_supabase(user_id)
+        if ext.get("referral_code"):
+            code = str(ext["referral_code"])
+        else:
+            code = self._build_referral_code(sb_uid if user_id != "demo_student_001" else user_id, resolved_name)
+            self._save_user_settings_to_supabase(user_id, {"referral_code": code})
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE users SET referral_code = ? WHERE id IN (?, ?)", (code, user_id, sb_uid))
+            conn.commit()
+        return code
+
+    def lookup_referrer_by_code(self, referral_code: str) -> Optional[Dict[str, Any]]:
+        clean = (referral_code or "").strip().upper()
+        if not clean:
+            return None
+        for u in self.admin_list_all_users():
+            code = (u.get("referral_code") or self._build_referral_code(u["id"], u.get("full_name", ""))).upper()
+            if code == clean:
+                return u
+        return None
+
+    def apply_referral_code(self, user_id: str, referral_code: str) -> Dict[str, Any]:
+        clean = (referral_code or "").strip().upper()
+        if not clean:
+            raise ValueError("Please enter a valid referral code.")
+        sb_uid = self._to_uuid(user_id)
+        ext = self._get_user_settings_from_supabase(user_id)
+        if ext.get("referred_by_user_id"):
+            return {
+                "status": "already_applied",
+                "referred_by_name": ext.get("referred_by_name"),
+                "referred_by_code": ext.get("referred_by_code"),
+            }
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT referred_by_user_id, referred_by_name, referred_by_code FROM users WHERE id IN (?, ?)", (user_id, sb_uid))
+            row = cursor.fetchone()
+            if row and row["referred_by_user_id"]:
+                return {
+                    "status": "already_applied",
+                    "referred_by_name": row["referred_by_name"],
+                    "referred_by_code": row["referred_by_code"],
+                }
+
+        referrer = self.lookup_referrer_by_code(clean)
+        if not referrer:
+            raise ValueError("Referral code not found. Please double-check with your friend.")
+        if referrer["id"] in (user_id, sb_uid):
+            raise ValueError("You cannot apply your own referral code.")
+
+        ref_name = referrer.get("full_name") or referrer.get("calling_name") or referrer.get("email") or "Friend"
+        now_iso = self._dhaka_now().strftime("%Y-%m-%d %H:%M:%S")
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                UPDATE users
+                SET referred_by_user_id = ?, referred_by_code = ?, referred_by_name = ?, referred_at = ?
+                WHERE id IN (?, ?)
+                """,
+                (referrer["id"], clean, ref_name, now_iso, user_id, sb_uid),
+            )
+            conn.commit()
+        self._save_user_settings_to_supabase(
+            user_id,
+            {
+                "referred_by_user_id": referrer["id"],
+                "referred_by_code": clean,
+                "referred_by_name": ref_name,
+                "referred_at": now_iso,
+            },
+        )
+        return {
+            "status": "applied",
+            "referred_by_user_id": referrer["id"],
+            "referred_by_name": ref_name,
+            "referred_by_code": clean,
+        }
+
+    def get_user_referral_summary(self, user_id: str) -> Dict[str, Any]:
+        sb_uid = self._to_uuid(user_id)
+        all_users = self.admin_list_all_users()
+        me = next((u for u in all_users if u.get("id") in (user_id, sb_uid)), None)
+        full_name = (me or {}).get("full_name", "")
+        code = (me or {}).get("referral_code") or self.get_or_create_referral_code(user_id, full_name)
+        referred_users = [
+            {
+                "id": u["id"],
+                "full_name": u.get("full_name", "Student"),
+                "joined_at": u.get("referred_at") or u.get("created_at"),
+                "is_pro": bool(u.get("is_pro")),
+            }
+            for u in all_users
+            if u.get("referred_by_user_id") in (user_id, sb_uid)
+        ]
+        ext = self._get_user_settings_from_supabase(user_id)
+        referred_by_name = (me or {}).get("referred_by_name") or ext.get("referred_by_name")
+        referred_by_code = (me or {}).get("referred_by_code") or ext.get("referred_by_code")
+        return {
+            "user_id": user_id,
+            "referral_code": code,
+            "referral_count": len(referred_users),
+            "referred_by_name": referred_by_name,
+            "referred_by_code": referred_by_code,
+            "referred_users": referred_users,
+            "share_url": f"https://pockit-backend-eppq.onrender.com/download?ref={code}",
+            "direct_download_url": "https://github.com/Swapnil-360/pockit-student-finance/releases/latest",
+        }
+
+    def admin_get_referrals_report(self) -> Dict[str, Any]:
+        all_users = self.admin_list_all_users()
+        referrals = []
+        by_referrer: Dict[str, Dict[str, Any]] = {}
+        users_by_id = {u["id"]: u for u in all_users}
+
+        for u in all_users:
+            ref_uid = u.get("referred_by_user_id")
+            if ref_uid:
+                ref_user = users_by_id.get(ref_uid, {})
+                ref_name = u.get("referred_by_name") or ref_user.get("full_name") or "Unknown"
+                referrals.append({
+                    "student_id": u["id"],
+                    "student_name": u.get("full_name", "Student"),
+                    "student_email": u.get("email", ""),
+                    "student_is_pro": bool(u.get("is_pro")),
+                    "referred_by_user_id": ref_uid,
+                    "referred_by_name": ref_name,
+                    "referred_by_code": u.get("referred_by_code") or "",
+                    "referred_at": u.get("referred_at") or u.get("created_at") or "",
+                })
+                if ref_uid not in by_referrer:
+                    by_referrer[ref_uid] = {
+                        "user_id": ref_uid,
+                        "full_name": ref_user.get("full_name") or ref_name,
+                        "email": ref_user.get("email", ""),
+                        "referral_code": ref_user.get("referral_code") or u.get("referred_by_code") or "",
+                        "is_pro": bool(ref_user.get("is_pro")),
+                        "referral_count": 0,
+                    }
+                by_referrer[ref_uid]["referral_count"] += 1
+
+        top_referrers = sorted(by_referrer.values(), key=lambda x: x["referral_count"], reverse=True)
+        referrals.sort(key=lambda x: x.get("referred_at") or "", reverse=True)
+        return {
+            "total_referrals": len(referrals),
+            "total_referrers": len(top_referrers),
+            "referrals": referrals,
+            "top_referrers": top_referrers,
+        }
 
 
 db = Database()

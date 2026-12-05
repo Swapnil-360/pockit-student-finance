@@ -626,11 +626,21 @@ export async function authLogin(email: string, password: string): Promise<AuthRe
   return data;
 }
 
-export async function authRegister(email: string, password: string, fullName: string): Promise<AuthResponse> {
+export async function authRegister(
+  email: string,
+  password: string,
+  fullName: string,
+  referralCode?: string
+): Promise<AuthResponse> {
   const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, full_name: fullName })
+    body: JSON.stringify({
+      email,
+      password,
+      full_name: fullName,
+      referral_code: referralCode || undefined,
+    })
   });
 
   if (!res.ok) {
@@ -885,7 +895,8 @@ export async function calculateGuestDashboard(): Promise<DashboardData> {
 export async function authGoogle(
   email: string,
   fullName: string,
-  avatarUrl?: string
+  avatarUrl?: string,
+  referralCode?: string
 ): Promise<AuthResponse> {
   try {
     const res = await fetch(`${API_BASE_URL}/api/auth/google`, {
@@ -894,7 +905,8 @@ export async function authGoogle(
       body: JSON.stringify({
         email,
         full_name: fullName,
-        avatar_url: avatarUrl
+        avatar_url: avatarUrl,
+        referral_code: referralCode || undefined,
       })
     });
     if (res.ok) {
@@ -2450,6 +2462,52 @@ export async function fetchRolloverStatus(userId: string): Promise<MonthRollover
   } catch {
     return null;
   }
+}
+
+export interface ReferralInfo {
+  user_id: string;
+  referral_code: string;
+  referral_count: number;
+  referred_by_name?: string | null;
+  referred_by_code?: string | null;
+  referred_users: Array<{
+    id: string;
+    full_name: string;
+    joined_at?: string;
+    is_pro: boolean;
+  }>;
+  share_url: string;
+  direct_download_url: string;
+}
+
+export async function fetchReferralInfo(userId: string): Promise<ReferralInfo | null> {
+  try {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/user/${userId}/referral`, {}, 10000);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function applyReferralCode(
+  userId: string,
+  referralCode: string
+): Promise<{ status: string; referred_by_name?: string; referred_by_code?: string }> {
+  const res = await fetchWithTimeout(
+    `${API_BASE_URL}/api/user/${userId}/apply-referral`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ referral_code: referralCode }),
+    },
+    10000
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Failed to apply referral code (${res.status})`);
+  }
+  return await res.json();
 }
 
 export async function applyMonthRollover(payload: {

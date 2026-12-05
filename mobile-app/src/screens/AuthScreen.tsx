@@ -55,6 +55,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -79,7 +80,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     try {
       let authRes: AuthResponse;
       if (isSignUp) {
-        authRes = await authRegister(email.trim(), password.trim(), fullName.trim());
+        authRes = await authRegister(
+          email.trim(),
+          password.trim(),
+          fullName.trim(),
+          referralCode.trim() || undefined
+        );
       } else {
         authRes = await authLogin(email.trim(), password.trim());
       }
@@ -498,6 +504,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               onChangeText={setPassword}
             />
           </View>
+
+          {isSignUp && (
+            <View style={styles.inputGroup}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                {language === 'bn' ? 'রেফারেল কোড (ঐচ্ছিক)' : 'Friend Referral Code (Optional)'}
+              </Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: isDark ? '#111A24' : '#F6F9FC', borderColor: theme.border, color: theme.textPrimary }]}
+                placeholder={language === 'bn' ? 'যেমন: PKT-SWAP-4F2A' : 'e.g. PKT-SWAP-4F2A'}
+                placeholderTextColor={theme.textMuted}
+                autoCapitalize="characters"
+                value={referralCode}
+                onChangeText={setReferralCode}
+              />
+            </View>
+          )}
 
           <TouchableOpacity
             style={[styles.primaryBtn, { backgroundColor: theme.primary }, loading && styles.primaryBtnDisabled]}

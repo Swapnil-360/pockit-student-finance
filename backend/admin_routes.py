@@ -204,7 +204,12 @@ def admin_update_subscription(payment_id: str, req: AdminPaymentActionRequest, a
     return {"status": "success", "payment": res}
 
 
-# --- Streak Leaderboard, Dynamic Offers & 30-Day Applications ---
+# --- Streak Leaderboard, Dynamic Offers, Referrals & 30-Day Applications ---
+@router.get("/referrals")
+def admin_list_referrals(admin=Depends(require_admin)):
+    return db.admin_get_referrals_report()
+
+
 @router.get("/streak-leaderboard")
 def admin_streak_leaderboard(admin=Depends(require_admin)):
     lb = db.get_streak_leaderboard(limit=50)

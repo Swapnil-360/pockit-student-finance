@@ -88,6 +88,7 @@ export const updateSubscriptionStatus = (paymentId: string, status: 'approved' |
   });
 
 export const getStreakLeaderboardAdmin = () => adminFetch('/api/admin/streak-leaderboard');
+export const getReferralsAdmin = () => adminFetch('/api/admin/referrals');
 export const listOffers = () => adminFetch('/api/admin/offers');
 export const upsertOffer = (offer: any) =>
   adminFetch('/api/admin/offers', { method: 'POST', body: JSON.stringify(offer) });

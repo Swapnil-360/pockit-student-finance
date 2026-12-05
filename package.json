@@ -1,6 +1,6 @@
 {
   "name": "pockit",
-  "version": "2.0.0",
+  "version": "2.1.1",
   "description": "Pockit — Student Money & Financial Risk Coach",
   "main": "backend/main.py",
   "scripts": {
