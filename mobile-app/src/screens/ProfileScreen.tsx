@@ -272,10 +272,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     const shareUrl = referralInfo?.share_url || `https://pockit-backend-eppq.onrender.com/download?ref=${code}`;
     const directApk = referralInfo?.direct_download_url || 'https://github.com/Swapnil-360/pockit-student-finance/releases/latest';
     const senderName = getCallingName(currentUser.calling_name || currentUser.full_name) || 'your friend';
+    const appVer = getCurrentAppVersion();
     const text =
       language === 'bn'
-        ? `আমি Pockit (v2.1.1) দিয়ে প্রতিদিনের খরচ, মেস মিল এবং বিকাশ/নগদ হিসাব রাখি!\n\nডিরেক্ট অ্যাপ ডাউনলোড লিংক:\n${shareUrl}\n\nগিটহাব সরাসরি APK:\n${directApk}\n\nসাইন-আপ করার সময় আমার রেফারেল কোড ব্যবহার করো: ${code} (Invited by ${senderName})`
-        : `Track daily student expenses, mess meals & bKash/Nagad inflows with Pockit (v2.1.1)!\n\nDirect Download Link:\n${shareUrl}\n\nGitHub APK Release:\n${directApk}\n\nUse my referral code: ${code} (Referred by ${senderName})`;
+        ? `আমি Pockit (v${appVer}) দিয়ে প্রতিদিনের খরচ, মেস মিল এবং বিকাশ/নগদ হিসাব রাখি!\n\nডিরেক্ট অ্যাপ ডাউনলোড লিংক:\n${shareUrl}\n\nগিটহাব সরাসরি APK:\n${directApk}\n\nসাইন-আপ করার সময় আমার রেফারেল কোড ব্যবহার করো: ${code} (Invited by ${senderName})`
+        : `Track daily student expenses, mess meals & bKash/Nagad inflows with Pockit (v${appVer})!\n\nDirect Download Link:\n${shareUrl}\n\nGitHub APK Release:\n${directApk}\n\nUse my referral code: ${code} (Referred by ${senderName})`;
     try {
       await Share.share({
         message: text,

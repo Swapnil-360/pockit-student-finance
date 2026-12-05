@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { Linking, Platform } from 'react-native';
+import { BRANDING } from '../constants/branding';
 
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/Swapnil-360/pockit-student-finance/releases/latest';
@@ -20,8 +21,8 @@ export interface AppUpdateInfo {
 }
 
 export function getCurrentAppVersion(): string {
-  const nativeVersion = String(Constants.expoConfig?.version || '2.1.1').replace(/^v/i, '').trim();
-  // When delivered via EAS OTA onto an older native APK (e.g. 2.1.0), the JS bundle carries LATEST_WHATS_NEW.version (2.1.1)
+  const nativeVersion = String(Constants.expoConfig?.version || BRANDING.version).replace(/^v/i, '').trim();
+  // When delivered via EAS OTA onto an older native APK (e.g. 2.1.0), the JS bundle carries LATEST_WHATS_NEW.version
   if (compareVersions(LATEST_WHATS_NEW.version, nativeVersion) > 0) {
     return LATEST_WHATS_NEW.version;
   }
@@ -149,19 +150,19 @@ export async function openApkDownload(url: string): Promise<void> {
 }
 
 export const LATEST_WHATS_NEW = {
-  version: '2.1.1',
+  version: BRANDING.version,
   date: '2026-12-05',
-  titleEn: "What's New in Pockit v2.1.1",
-  titleBn: 'Pockit v2.1.1-এ নতুন যা যুক্ত হয়েছে',
+  titleEn: `What's New in Pockit v${BRANDING.version}`,
+  titleBn: `Pockit v${BRANDING.version}-এ নতুন যা যুক্ত হয়েছে`,
   highlightsEn: [
-    'Smarter New-Month Rollover: carries over exact unspent funds and keeps Rent & Mess Meal Advance clear until confirmed.',
-    'Auto bKash & Nagad SMS Parser: paste any transaction SMS in Quick Add to auto-detect Income or Expense.',
-    'Accurate Risk & Unpaid Alerts: highlights unpaid Rent/Mess and prevents duplicate daily high-risk notifications.',
+    'Interactive What-If Risk Simulator & Counterfactual Recovery Targets inside Financial Risk Breakdown.',
+    '1-Tap Student Instant Presets (Tea ৳25, Rickshaw ৳30, Meal ৳65) with a 6-Second Undo Snackbar.',
+    'Auto bKash/Nagad SMS Parser, Smarter New-Month Rollover & Refer-a-Friend Download Link Sharing.',
   ],
   highlightsBn: [
-    'স্মার্ট নতুন মাস রোলওভার: অব্যবহৃত ব্যালেন্স সঠিকভাবে যোগ হয় এবং নিশ্চিত না করা পর্যন্ত ভাড়া ও মেস মিল আলাদা থাকে।',
-    'অটো বিকাশ/নগদ SMS পার্সার: যেকোনো লেনদেন মেসেজ পেস্ট করলেই আয় বা খরচ স্বয়ংক্রিয়ভাবে শনাক্ত হয়।',
-    'সঠিক ঝুঁকি সতর্কতা: বকেয়া ভাড়া/মিল সতর্কতা দেখায় এবং একই দিনে একাধিক উচ্চ-ঝুঁকি নোটিফিকেশন বন্ধ করে।',
+    'আর্থিক ঝুঁকি বিশ্লেষণে হোয়াট-ইফ সিমুলেটর ও ঝুঁকি কমানোর সুনির্দিষ্ট দৈনিক লক্ষ্য।',
+    '১-ট্যাপে তাৎক্ষণিক খরচ যোগ (চা ৳২৫, রিকশা ৳৩০, মিল ৳৬৫) এবং ৬ সেকেন্ডের আনডু সুবিধা।',
+    'অটো বিকাশ/নগদ SMS পার্সার, স্মার্ট মাসিক রোলওভার এবং রেফার-এ-ফ্রেন্ড ডাউনলোড শেয়ারিং।',
   ],
 };
 

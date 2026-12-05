@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   View,
@@ -8,6 +8,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../constants/ThemeContext';
@@ -36,6 +37,20 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   const { isDark, theme } = useTheme();
   const insets = useSafeAreaInsets();
   const isBn = language === 'bn';
+  const dismissKey = `@pockit_dismissed_whats_new_${LATEST_WHATS_NEW.version}`;
+  const [whatsNewDismissed, setWhatsNewDismissed] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    AsyncStorage.getItem(dismissKey)
+      .then((val) => setWhatsNewDismissed(val === '1'))
+      .catch(() => {});
+  }, [visible, dismissKey]);
+
+  const handleDismissWhatsNew = () => {
+    setWhatsNewDismissed(true);
+    AsyncStorage.setItem(dismissKey, '1').catch(() => {});
+  };
 
   const totalUnread = unreadIds.length + (updateInfo?.hasUpdate ? 1 : 0);
 
@@ -179,51 +194,11 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               </View>
             )}
 
-            {/* Current Release What's New Card */}
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: isDark ? 'rgba(56, 189, 248, 0.08)' : '#F0F9FF',
-                  borderColor: isDark ? 'rgba(56, 189, 248, 0.28)' : '#BAE6FD',
-                },
-              ]}
-            >
-              <View style={styles.cardRow}>
-                <View style={[styles.cardIconBox, { backgroundColor: 'rgba(56, 189, 248, 0.16)' }]}>
-                  <Ionicons name="sparkles-outline" size={17} color="#0284C7" />
-                </View>
-                <View style={styles.cardBody}>
-                  <View style={styles.cardTop}>
-                    <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
-                      {isBn ? LATEST_WHATS_NEW.titleBn : LATEST_WHATS_NEW.titleEn}
-                    </Text>
-                    <View style={[styles.tagPill, { backgroundColor: 'rgba(56, 189, 248, 0.16)' }]}>
-                      <Text style={[styles.tagText, { color: isDark ? '#38BDF8' : '#0284C7' }]}>
-                        {`v${LATEST_WHATS_NEW.version}`}
-                      </Text>
-                    </View>
-                  </View>
-                  {(isBn ? LATEST_WHATS_NEW.highlightsBn : LATEST_WHATS_NEW.highlightsEn).map((line, idx) => (
-                    <Text
-                      key={idx}
-                      style={[styles.cardMsg, { color: theme.textSecondary, marginTop: idx === 0 ? 2 : 4 }]}
-                    >
-                      {`• ${line}`}
-                    </Text>
-                  ))}
-                  <Text style={[styles.cardDate, { color: theme.textMuted, marginTop: 6 }]}>
-                    {isBn ? 'রিলিজ নোটস • বর্তমান সংস্করণ' : 'Release Notes • Installed Patch'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
             {loading && announcements.length === 0 && !updateInfo?.hasUpdate ? (
               <View style={styles.emptyBox}>
                 <ActivityIndicator color={theme.primary} />
               </View>
-            ) : announcements.length === 0 && !updateInfo?.hasUpdate ? (
+            ) : announcements.length === 0 && !updateInfo?.hasUpdate && whatsNewDismissed ? (
               <View
                 style={[
                   styles.emptyBox,
@@ -299,6 +274,57 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                   </View>
                 );
               })
+            )}
+
+            {/* Current Release What's New Card (Dismissible per version) */}
+            {!whatsNewDismissed && (
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: isDark ? 'rgba(56, 189, 248, 0.08)' : '#F0F9FF',
+                    borderColor: isDark ? 'rgba(56, 189, 248, 0.28)' : '#BAE6FD',
+                  },
+                ]}
+              >
+                <View style={styles.cardRow}>
+                  <View style={[styles.cardIconBox, { backgroundColor: 'rgba(56, 189, 248, 0.16)' }]}>
+                    <Ionicons name="sparkles-outline" size={17} color="#0284C7" />
+                  </View>
+                  <View style={styles.cardBody}>
+                    <View style={styles.cardTop}>
+                      <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
+                        {isBn ? LATEST_WHATS_NEW.titleBn : LATEST_WHATS_NEW.titleEn}
+                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={[styles.tagPill, { backgroundColor: 'rgba(56, 189, 248, 0.16)' }]}>
+                          <Text style={[styles.tagText, { color: isDark ? '#38BDF8' : '#0284C7' }]}>
+                            {`v${LATEST_WHATS_NEW.version}`}
+                          </Text>
+                        </View>
+                        <TouchableOpacity
+                          onPress={handleDismissWhatsNew}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          accessibilityLabel="Dismiss release notes"
+                        >
+                          <Ionicons name="close-circle-outline" size={18} color={theme.textMuted} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                    {(isBn ? LATEST_WHATS_NEW.highlightsBn : LATEST_WHATS_NEW.highlightsEn).map((line, idx) => (
+                      <Text
+                        key={idx}
+                        style={[styles.cardMsg, { color: theme.textSecondary, marginTop: idx === 0 ? 2 : 4 }]}
+                      >
+                        {`• ${line}`}
+                      </Text>
+                    ))}
+                    <Text style={[styles.cardDate, { color: theme.textMuted, marginTop: 6 }]}>
+                      {isBn ? 'রিলিজ নোটস • বর্তমান সংস্করণ' : 'Release Notes • Installed Patch'}
+                    </Text>
+                  </View>
+                </View>
+              </View>
             )}
           </ScrollView>
         </View>
